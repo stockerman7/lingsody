@@ -1,0 +1,23 @@
+# Dependencies & OS
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Build & Store Artifacts
+dist/
+*.zip
+store-assets/
+
+# Local Design Sources, Working Specs, Reports & Agent Config (excluded from Public repo)
+design/
+reports/
+.agents/
+AGENTS.md
+STATE.md
+*_spec.md
+lingsody-icon-spec-v2.md
+
+# Temporary / Scratch
+*.mov
+*.tmp
+.hook_state.json

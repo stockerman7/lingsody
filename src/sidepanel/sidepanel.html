@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lingsody</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <div id="dlp-sidepanel" class="dlp-sp">
+    <header class="dlp-sp-header">
+      <div class="dlp-drawer-brand">
+        <span class="dlp-brand-dot" id="dlp-brand-dot"></span>
+        <span class="dlp-brand-name">Lingsody</span>
+        <span class="dlp-platform-badge" id="dlp-platform-badge" style="display: none;"></span>
+      </div>
+      <div class="dlp-header-controls">
+        <label class="dlp-switch-wrap" data-i18n-title="hdrToggleTitle" title="Toggle extension On/Off (chrome://extensions/shortcuts)">
+          <span class="dlp-switch-label" id="dlp-enabled-label">ON</span>
+          <button
+            type="button"
+            id="dlp-enabled-switch"
+            class="dlp-switch"
+            role="switch"
+            aria-checked="true"
+            data-i18n-aria-label="hdrToggleAria"
+            aria-label="Toggle extension On/Off"
+          ></button>
+        </label>
+        <span class="dlp-header-divider" aria-hidden="true"></span>
+        <label class="dlp-switch-wrap" data-i18n-title="hdrAiSyncTitle" title="Gemini AI Auto-Sync On/Off (0.01s precision)">
+          <span class="dlp-switch-label" id="dlp-ai-label" data-i18n="hdrAiSyncLabel">AI Sync</span>
+          <button
+            type="button"
+            id="dlp-ai-switch"
+            class="dlp-switch"
+            role="switch"
+            aria-checked="false"
+            data-i18n-aria-label="hdrAiSyncAria"
+            aria-label="Toggle AI Auto-Sync"
+          ></button>
+        </label>
+        <span class="dlp-header-divider" aria-hidden="true"></span>
+        <label class="dlp-switch-wrap" data-i18n-title="hdrAiChunkTitle" title="English AI Chunk analysis, hover lookup & click 1-shot replay On/Off">
+          <span class="dlp-switch-label" id="dlp-chunk-label" data-i18n="hdrAiChunkLabel">AI Chunk</span>
+          <button
+            type="button"
+            id="dlp-chunk-switch"
+            class="dlp-switch"
+            role="switch"
+            aria-checked="false"
+            data-i18n-aria-label="hdrAiChunkAria"
+            aria-label="Toggle AI Chunk Mode"
+          ></button>
+        </label>
+      </div>
+    </header>
+
+    <nav class="dlp-tabs" role="tablist" data-i18n-aria-label="navMenuAria" aria-label="Lingsody menu">
+      <button type="button" class="dlp-tab-btn is-active" role="tab" aria-selected="true" data-tab="subtitles" data-i18n="tabSubtitles">Subtitles</button>
+      <button type="button" class="dlp-tab-btn" role="tab" aria-selected="false" data-tab="settings" data-i18n="tabStyle">Style</button>
+      <button type="button" class="dlp-tab-btn" role="tab" aria-selected="false" data-tab="hotkeys" data-i18n="tabHotkeys">Hotkeys</button>
+      <button type="button" class="dlp-tab-btn" role="tab" aria-selected="false" data-tab="api" data-i18n="tabApi">API</button>
+    </nav>
+
+    <main id="dlp-sp-body" class="dlp-drawer-body"></main>
+
+    <footer class="dlp-sp-footer">
+      <div class="dlp-conn-status">
+        <span class="dlp-status-dot" id="dlp-conn-dot"></span>
+        <span id="dlp-conn-text">Checking tab…</span>
+      </div>
+      <div class="dlp-footer-badges">
+        <button
+          type="button"
+          class="dlp-footer-chunk-stat"
+          id="dlp-chunk-stat-btn"
+          data-i18n-aria-label="footerChunkStatAria"
+          aria-label="Toggle chunk stats between ratio and count"
+          style="display: none;"
+        >
+          <span class="dlp-chunk-stat-item is-ai" id="dlp-chunk-stat-ai">
+            <svg class="dlp-chunk-stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M8 1.2 9.55 5.45 13.8 7 9.55 8.55 8 12.8 6.45 8.55 2.2 7 6.45 5.45 8 1.2Zm4.4 9.1.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7.7-1.9Z"/>
+            </svg>
+            <span class="dlp-chunk-stat-val" id="dlp-chunk-ai-val"></span>
+          </span>
+          <span class="dlp-chunk-stat-item is-local" id="dlp-chunk-stat-local">
+            <svg class="dlp-chunk-stat-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 3.5h3.75A2.25 2.25 0 0 1 8.5 5.75v7.25a1.5 1.5 0 0 0-1.5-1.5H2.5V3.5Z"/>
+              <path d="M13.5 3.5H9.75A2.25 2.25 0 0 0 7.5 5.75v7.25a1.5 1.5 0 0 1 1.5-1.5h4.5V3.5Z"/>
+            </svg>
+            <span class="dlp-chunk-stat-val" id="dlp-chunk-local-val"></span>
+          </span>
+        </button>
+        <span
+          class="dlp-footer-hidden-badge"
+          id="dlp-hidden-badge"
+          data-i18n-title="footerHiddenTooltip"
+          title="Overlay hidden only · Transcript & seek remain active"
+          style="display: none;"
+        ></span>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

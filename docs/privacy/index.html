@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Lingsody</title>
+  <meta name="description" content="Privacy Policy for Lingsody (AI Chunk + Dual Subtitles Language Player for Disney+ and Netflix)." />
+  <link rel="icon" type="image/png" href="../assets/icon-128.png" />
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="../">
+        <img class="brand-icon" src="../assets/icon-128.png" alt="Lingsody" />
+        <span>Lingsody</span>
+      </a>
+      <nav class="header-nav" aria-label="Navigation">
+        <a href="../">English Guide</a>
+        <a href="../ko/">한국어 안내</a>
+        <a class="is-current" href="./">Privacy Policy</a>
+        <a href="https://github.com/stockerman7/lingsody" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="policy-article">
+      <section class="hero" style="padding-bottom: 24px;">
+        <div class="hero-top-row">
+          <div class="hero-kicker"><span class="hero-dot"></span>Last updated: 2026-12-26</div>
+        </div>
+        <h1>Privacy Policy</h1>
+        <p class="hero-lead" style="margin-bottom: 0;">
+          Lingsody (<code>Lingsody — AI Chunk + Dual Subtitles Language Player</code>) is a Chrome extension designed for language learning while watching videos on Disney+ and Netflix. This policy explains what data the extension accesses, how it is stored, and when any data leaves your device.
+        </p>
+      </section>
+
+      <section class="policy-card">
+        <h2>1. What Data Is Stored Locally</h2>
+        <p>The extension stores the following data <strong>locally on your device only</strong> (using Chrome's local extension storage):</p>
+        <ul>
+          <li><strong>Subtitle &amp; UI preferences (<code>lp_settings_v2</code>):</strong> Selected primary/secondary subtitle languages, font size, color, shadow, background opacity, vertical position, Side Panel subtitle list text size, custom keyboard shortcuts, per-platform AI Sync / AI Chunk / Chunk Display Filter / Rhythm settings, and search tab preference.</li>
+          <li><strong>Subtitle bookmarks (<code>lp_bookmarks_v2</code>):</strong> Per-platform, per-episode hashed identifiers of subtitle lines you explicitly star/bookmark (fair per-platform LRU cap).</li>
+          <li><strong>Cached AI sync offsets (<code>lp_ai_sync_cache_v2</code>):</strong> Per-platform, per-episode subtitle timing offset values (in seconds) computed by the optional AI Auto-Sync feature.</li>
+          <li><strong>Cached chunk analysis (<code>lp_chunk_cache_v2</code>):</strong> Per-platform, per-episode compact linguistic chunk metadata (phrasal verbs, idioms, spoken expressions, definitions) computed by the optional AI Chunk feature (byte-budgeted fair-share LRU up to 200 episodes / 7.5MB max) to avoid redundant API requests.</li>
+          <li><strong>Gemini API keys (optional):</strong> Only if you choose to enter your own Google Gemini API key(s) for AI Auto-Sync and/or AI Chunk Mode.</li>
+          <li><strong>Session tab ID (<code>chrome.storage.session</code>):</strong> A temporary browser tab ID used only to reuse a single Google Search tab during the current browser session when search tab reuse is enabled. Cleared automatically when the browser closes.</li>
+        </ul>
+        <p>No personal profile, account credentials, browsing history, analytics, or tracking telemetry are collected by the developer.</p>
+      </section>
+
+      <section class="policy-card">
+        <h2>2. When Data Leaves Your Device (Optional Features Only)</h2>
+        <p>By default, <strong>all core features (dual subtitles, Side Panel transcript, search, bookmarks, hotkeys, manual sync, English rhythm visualization, built-in offline phrasal verb fallback dictionary, and subtitle click replay) operate 100% locally on your device</strong> without transmitting any data to external servers.</p>
+        <p>Data is transmitted off your device <strong>only when you explicitly use one of the following optional features</strong>:</p>
+        <ol>
+          <li><strong>AI Auto-Sync (Optional, Off by Default):</strong> When you enter your own Gemini API key and trigger AI Auto-Sync, the extension temporarily captures an 8.5-second audio clip from your active Disney+ or Netflix tab along with nearby subtitle lines and sends them directly from your browser to Google's official Gemini API (<code>https://generativelanguage.googleapis.com</code>) to compute subtitle timing alignment. The audio clip is held only in memory during analysis and is immediately discarded afterward.</li>
+          <li><strong>AI Chunk Analysis &amp; Alt/Option Single-Word Meaning Lookup (Optional, Off by Default):</strong> When you enable AI Chunk Mode and enter your own Gemini API key in <code>[API] &gt; AI Chunk</code>, the extension sends sliding-window subtitle dialogue lines (~60 lines around your playback position) — or a single hovered word with its subtitle sentence when you hold <kbd>Alt</kbd>/<kbd>Option</kbd> — directly from your browser to Google's official Gemini API (<code>https://generativelanguage.googleapis.com</code>). Google's handling of Gemini API requests is governed by the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a> and <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">Gemini API Terms of Service</a>.</li>
+          <li><strong>Subtitle Track Retrieval on Supported Streaming Sites:</strong> On Disney+ (<code>https://*.disneyplus.com/*</code>) and Netflix (<code>https://www.netflix.com/*</code>, <code>https://*.nflxvideo.net/*</code>), the extension reads subtitle track files already authorized for your active playback session solely to render dual custom subtitles and the Side Panel transcript locally. Subtitle content is never sent to any developer server.</li>
+          <li><strong>Google Search Lookup (Optional, User-Triggered):</strong> When you click a <code>? means</code> or image icon inside the Chunk hover popup, or right-click selected text and choose <em>"Search Google Images for '...'"</em>, the browser opens (or reuses) a tab to Google Search (<code>https://www.google.com/search?...</code>) with your chosen phrase or word.</li>
+        </ol>
+      </section>
+
+      <section class="policy-card">
+        <h2>3. Data Sharing &amp; Sale</h2>
+        <ul>
+          <li>The developer operates <strong>no backend servers</strong> and receives <strong>none</strong> of your data.</li>
+          <li>Your data is <strong>never sold</strong>, rented, or shared with third-party advertisers, data brokers, or analytics providers.</li>
+        </ul>
+      </section>
+
+      <section class="policy-card">
+        <h2>4. Data Retention &amp; User Controls</h2>
+        <ul>
+          <li>Local settings, bookmarks, cached sync offsets, cached chunk analysis, and your optional Gemini API keys remain on your device until you clear them or uninstall the extension.</li>
+          <li>You can clear bookmarks per episode (<kbd>Alt/Opt</kbd> + Click on the star filter button), re-analyze the current episode or clear all cached chunk analysis in <code>[API] &gt; AI Chunk</code>, remove your saved API key(s) from the <code>[API]</code> tab, or uninstall the extension at any time to permanently delete all locally stored data.</li>
+        </ul>
+      </section>
+
+      <section class="policy-card">
+        <h2>5. Disclaimer &amp; Contact</h2>
+        <p>Lingsody is an independent, unofficial tool and is not affiliated with, endorsed by, or sponsored by The Walt Disney Company (Disney+) or Netflix, Inc. (Netflix).</p>
+        <p>For privacy questions or support, please contact: <strong><a href="mailto:stockerman7@gmail.com">stockerman7@gmail.com</a></strong> or open an issue at <a href="https://github.com/stockerman7/lingsody/issues" target="_blank" rel="noopener">GitHub Issues</a>.</p>
+      </section>
+
+      <section class="policy-card" lang="ko">
+        <h2>개인정보처리방침 (한국어 요약)</h2>
+        <ul>
+          <li><strong>로컬 저장 전용:</strong> 자막 스타일·플랫폼별 학습 설정(<code>lp_settings_v2</code>), 단축키 설정, 에피소드별 북마크(<code>lp_bookmarks_v2</code>), AI 싱크 보정값(<code>lp_ai_sync_cache_v2</code>), 에피소드별 컴팩트 청크 분석 캐시(<code>lp_chunk_cache_v2</code>, 7.5MB 바이트 예산 공정 할당 LRU, 최대 200편), 그리고 사용자가 선택적으로 입력한 Gemini API 키는 오직 사용자의 브라우저 로컬 저장소(<code>chrome.storage.local</code>)에만 보관됩니다.</li>
+          <li><strong>개발자 서버 미운영:</strong> 개발자는 어떠한 개인정보·시청 기록·분석 로그도 수집하거나 별도 서버로 전송하지 않습니다.</li>
+          <li><strong>자막 트랙 읽기:</strong> Disney+(<code>*.disneyplus.com</code>) 및 Netflix(<code>www.netflix.com</code>, 자막 CDN <code>*.nflxvideo.net</code>)에서 현재 시청 세션의 자막 트랙을 브라우저 내부로만 읽어 이중 자막과 사이드 패널 대본을 렌더링합니다.</li>
+          <li><strong>선택 기능 사용 시 외부 전송:</strong> AI 자동 싱크(8.5초 음성 클립 + 인근 자막)와 AI 청크/<code>Alt(Option)</code> 단어 뜻 조회는 사용자가 본인의 Gemini API 키를 등록하고 실행할 때만 Google 공식 Gemini API(<code>generativelanguage.googleapis.com</code>)로 직접 전송되며, 음성 클립은 분석 직후 메모리에서 즉시 폐기됩니다.</li>
+          <li><strong>데이터 삭제:</strong> 북마크 전체 삭제(<kbd>Alt/Opt</kbd>+클릭), <code>[API] &gt; AI 청크</code>의 다시 청크 분석 또는 전체 캐시 초기화, <code>[API]</code> 탭에서 키 삭제, 또는 확장 프로그램 제거 시 로컬 데이터가 즉시 삭제됩니다.</li>
+          <li><strong>면책 고지:</strong> Lingsody는 Disney+ 및 Netflix와 제휴·승인 관계가 없는 독립 비공식 도구입니다.</li>
+          <li><strong>문의:</strong> <a href="mailto:stockerman7@gmail.com">stockerman7@gmail.com</a></li>
+        </ul>
+      </section>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>Lingsody · Independent unofficial tool, not affiliated with Disney+ or Netflix.</span>
+      <div class="footer-links">
+        <a href="../">English Guide</a>
+        <a href="../ko/">한국어 안내</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

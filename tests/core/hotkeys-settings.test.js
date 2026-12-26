@@ -1,0 +1,575 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  HotkeyManager,
+  NON_REPEATABLE_ACTIONS,
+  REPEAT_THROTTLE_MS,
+  isEditableEvent,
+} from '../../src/content/hotkeys.js';
+import {
+  DEFAULT_HOTKEYS,
+  HOTKEY_ACTIONS,
+  SETTINGS_STORAGE_KEY,
+  SettingsStore,
+  formatKeyCode,
+  sanitizeRhythm,
+  sanitizeSettingsV2,
+} from '../../src/storage/settings.js';
+import { attachSidePanelPointerAutoBlur } from '../../src/sidepanel/focus-guard.js';
+
+function createMockEventTarget() {
+  const listeners = new Map();
+  return {
+    addEventListener(type, fn) {
+      listeners.set(type, fn);
+    },
+    removeEventListener(type, fn) {
+      if (listeners.get(type) === fn) listeners.delete(type);
+    },
+    dispatch(type, event) {
+      const fn = listeners.get(type);
+      if (fn) fn(event);
+    },
+  };
+}
+
+function createKeyEvent(code, extra = {}) {
+  let prevented = false;
+  let stopped = false;
+  return {
+    code,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    repeat: false,
+    target: { tagName: 'DIV', isContentEditable: false },
+    composedPath: () => [],
+    preventDefault() {
+      prevented = true;
+    },
+    stopImmediatePropagation() {
+      stopped = true;
+    },
+    get prevented() {
+      return prevented;
+    },
+    get stopped() {
+      return stopped;
+    },
+    ...extra,
+  };
+}
+
+function createMockChromeStorage(initial = {}) {
+  const data = { lp_schema_version: 2, ...initial };
+  const changeListeners = new Set();
+  return {
+    data,
+    emitChange(changes, areaName = 'local') {
+      for (const fn of changeListeners) fn(changes, areaName);
+    },
+    local: {
+      async get(keys) {
+        if (Array.isArray(keys)) {
+          const out = {};
+          for (const k of keys) out[k] = data[k];
+          return out;
+        }
+        if (typeof keys === 'string') return { [keys]: data[keys] };
+        return { ...data };
+      },
+      async set(obj) {
+        Object.assign(data, obj);
+      },
+    },
+    onChanged: {
+      addListener(fn) {
+        changeListeners.add(fn);
+      },
+      removeListener(fn) {
+        changeListeners.delete(fn);
+      },
+    },
+  };
+}
+
+test('DEFAULT_HOTKEYS defines all 16 actions including KeyC (toggleChunk) and KeyN (toggleRhythm)', () => {
+  assert.equal(HOTKEY_ACTIONS.length, 16);
+  assert.equal(DEFAULT_HOTKEYS.previous.code, 'Comma');
+  assert.equal(DEFAULT_HOTKEYS.repeat.code, 'Slash');
+  assert.equal(DEFAULT_HOTKEYS.next.code, 'Period');
+  assert.equal(DEFAULT_HOTKEYS.toggleBookmark.code, 'KeyB');
+  assert.equal(DEFAULT_HOTKEYS.toggleBookmarkFilter.code, 'KeyV');
+  assert.equal(DEFAULT_HOTKEYS.toggleChunk.code, 'KeyC');
+  assert.equal(DEFAULT_HOTKEYS.toggleRhythm.code, 'KeyN');
+  assert.equal(DEFAULT_HOTKEYS.syncReset.code, 'Backslash');
+
+  assert.equal(formatKeyCode('Comma'), ',');
+  assert.equal(formatKeyCode('KeyC'), 'C');
+  assert.equal(formatKeyCode('Digit5'), '5');
+  assert.equal(formatKeyCode('Numpad1'), 'Num 1');
+  assert.equal(formatKeyCode(''), '—');
+});
+
+test('NON_REPEATABLE_ACTIONS and REPEAT_THROTTLE_MS match exact contract', () => {
+  assert.equal(REPEAT_THROTTLE_MS, 220);
+  const expected = [
+    'toggleBookmark',
+    'toggleBookmarkFilter',
+    'toggleChunk',
+    'toggleRhythm',
+    'togglePrimaryHide',
+    'toggleSecondaryHide',
+    'syncReset',
+  ];
+  assert.equal(NON_REPEATABLE_ACTIONS.size, expected.length);
+  for (const action of expected) {
+    assert.equal(NON_REPEATABLE_ACTIONS.has(action), true, `Missing non-repeatable action: ${action}`);
+  }
+});
+
+test('HotkeyManager selectively intercepts active keys while preserving native player keys and editable fields', () => {
+  const target = createMockEventTarget();
+  const fired = [];
+  let active = true;
+  const mgr = new HotkeyManager({
+    getHotkeys: () => DEFAULT_HOTKEYS,
+    isActive: () => active,
+    onAction: (a) => fired.push(a),
+  });
+  mgr.attach(target);
+
+  // Active hotkey intercepted
+  const eChunk = createKeyEvent('KeyC');
+  target.dispatch('keydown', eChunk);
+  assert.deepEqual(fired, ['toggleChunk']);
+  assert.equal(eChunk.prevented, true);
+  assert.equal(eChunk.stopped, true);
+
+  // Native OTT keys untouched
+  const eSpace = createKeyEvent('Space');
+  const eArrow = createKeyEvent('ArrowLeft');
+  target.dispatch('keydown', eSpace);
+  target.dispatch('keydown', eArrow);
+  assert.equal(eSpace.prevented, false);
+  assert.equal(eArrow.prevented, false);
+  assert.deepEqual(fired, ['toggleChunk']);
+
+  // Modifier combinations ignored
+  const eCtrlC = createKeyEvent('KeyC', { ctrlKey: true });
+  target.dispatch('keydown', eCtrlC);
+  assert.equal(eCtrlC.prevented, false);
+
+  // Editable target via Shadow DOM composedPath ignored
+  const eInput = createKeyEvent('KeyN', {
+    composedPath: () => [{ tagName: 'INPUT' }, { tagName: 'DIV' }],
+  });
+  assert.equal(isEditableEvent(eInput), true);
+  target.dispatch('keydown', eInput);
+  assert.equal(eInput.prevented, false);
+
+  // Recording mode suspends handling
+  mgr.setRecording(true);
+  assert.equal(mgr.isRecording(), true);
+  target.dispatch('keydown', createKeyEvent('KeyN'));
+  assert.deepEqual(fired, ['toggleChunk']);
+  mgr.setRecording(false);
+
+  // Inactive player suspends handling
+  active = false;
+  target.dispatch('keydown', createKeyEvent('KeyN'));
+  assert.deepEqual(fired, ['toggleChunk']);
+
+  mgr.detach();
+});
+
+test('HotkeyManager blocks repeats on NON_REPEATABLE_ACTIONS and throttles repeatable actions at 220ms', () => {
+  const target = createMockEventTarget();
+  const fired = [];
+  let nowMs = 1000;
+  const mgr = new HotkeyManager({
+    getHotkeys: () => DEFAULT_HOTKEYS,
+    isActive: () => true,
+    onAction: (a) => fired.push(a),
+    now: () => nowMs,
+  });
+  mgr.attach(target);
+
+  // Non-repeatable toggleChunk fires once; repeat is swallowed (yet prevented so OTT doesn't see it)
+  target.dispatch('keydown', createKeyEvent('KeyC', { repeat: false }));
+  const repToggle = createKeyEvent('KeyC', { repeat: true });
+  target.dispatch('keydown', repToggle);
+  assert.equal(repToggle.prevented, true);
+  assert.deepEqual(fired, ['toggleChunk']);
+
+  // Repeatable action (`previous`) throttled below 220ms, allowed at >= 220ms
+  target.dispatch('keydown', createKeyEvent('Comma', { repeat: false }));
+  nowMs += 150;
+  target.dispatch('keydown', createKeyEvent('Comma', { repeat: true })); // throttled
+  nowMs += 70; // total +220ms
+  target.dispatch('keydown', createKeyEvent('Comma', { repeat: true })); // fires
+  assert.deepEqual(fired, ['toggleChunk', 'previous', 'previous']);
+
+  mgr.detach();
+});
+
+test('SettingsStore v2 isolates per-platform learning state (tracks, aiSync.enabled, chunkEnabled, chunkFilter, rhythm) while sharing global preferences & styles', async () => {
+  const prevChrome = globalThis.chrome;
+  const mockStorage = createMockChromeStorage();
+  globalThis.chrome = { storage: mockStorage };
+
+  try {
+    const store = new SettingsStore({ platformId: 'disney' });
+    await store.load();
+
+    // Update Disney+ specific overrides + shared style together
+    await store.updateTrack(
+      'primary',
+      { language: 'en|English [CC]|', verticalPos: 14, hidden: true, scale: 1.35, color: '#ffe066' },
+      'disney'
+    );
+    // Update Netflix specific overrides separately
+    await store.updateTrack(
+      'primary',
+      { language: 'en-cc|English [CC]|', verticalPos: 8, hidden: false },
+      'netflix'
+    );
+    await store.updateTrack('secondary', { language: 'ko', verticalPos: 26 }, 'netflix');
+
+    // Update master enabled (shared) + Disney+ learning state (platform-scoped)
+    await store.update({ enabled: false, chunkEnabled: true });
+    await store.updateRhythm({ enabled: true, mode: 'always', pulseScale: 1.07, timingOffset: -0.15 });
+    await store.updateChunkFilter({ preset: 'minimal' });
+    await store.updateAiSync({ enabled: true, apiKey: 'AIza-test-key' });
+    await store.updateChunkApi({ apiKey: 'AIza-chunk-key', searchTabMode: 'new' });
+    await store.updateHotkey('toggleChunk', { code: 'KeyX' });
+
+    // Update Netflix learning state independently
+    await store.update({ chunkEnabled: false }, 'netflix');
+    await store.updateAiSync({ enabled: false }, 'netflix');
+    await store.updateChunkFilter({ preset: 'all' }, 'netflix');
+    await store.updateRhythm({ enabled: false, mode: 'repeat_only', timingOffset: -0.25 }, 'netflix');
+
+    const disneyView = store.getForPlatform('disney');
+    const netflixView = store.getForPlatform('netflix');
+
+    // Per-platform fields strictly isolated
+    assert.equal(disneyView.primary.language, 'en|English [CC]|');
+    assert.equal(disneyView.primary.verticalPos, 14);
+    assert.equal(disneyView.primary.hidden, true);
+    assert.equal(disneyView.secondary.language, 'none');
+    assert.equal(disneyView.aiSync.enabled, true);
+    assert.equal(disneyView.chunkEnabled, true);
+    assert.equal(disneyView.chunkFilter.preset, 'minimal');
+    assert.equal(disneyView.rhythm.enabled, true);
+    assert.equal(disneyView.rhythm.mode, 'always');
+    assert.equal(disneyView.rhythm.pulseScale, 1.07);
+    assert.equal(disneyView.rhythm.timingOffset, -0.15);
+
+    assert.equal(netflixView.primary.language, 'en-cc|English [CC]|');
+    assert.equal(netflixView.primary.verticalPos, 8);
+    assert.equal(netflixView.primary.hidden, false);
+    assert.equal(netflixView.secondary.language, 'ko');
+    assert.equal(netflixView.secondary.verticalPos, 26);
+    assert.equal(netflixView.aiSync.enabled, false);
+    assert.equal(netflixView.chunkEnabled, false);
+    assert.equal(netflixView.chunkFilter.preset, 'all');
+    assert.equal(netflixView.rhythm.enabled, false);
+    assert.equal(netflixView.rhythm.mode, 'repeat_only');
+    assert.equal(netflixView.rhythm.timingOffset, -0.25);
+
+    // Shared fields identical across both platforms
+    for (const view of [disneyView, netflixView]) {
+      assert.equal(view.enabled, false);
+      assert.equal(view.primary.scale, 1.35);
+      assert.equal(view.primary.color, '#ffe066');
+      assert.equal(view.aiSync.apiKey, 'AIza-test-key');
+      assert.equal(view.chunkApi.apiKey, 'AIza-chunk-key');
+      assert.equal(view.chunkApi.searchTabMode, 'new');
+      assert.equal(view.hotkeys.toggleChunk.code, 'KeyX');
+    }
+
+    // Stored under unified v2 key with clean shared/platform separation
+    const rawV2 = mockStorage.data[SETTINGS_STORAGE_KEY];
+    assert.equal(rawV2.schemaVersion, 2);
+    assert.equal('chunkEnabled' in rawV2.shared, false);
+    assert.equal('chunkFilter' in rawV2.shared, false);
+    assert.equal('rhythm' in rawV2.shared, false);
+    assert.equal('enabled' in rawV2.shared.aiSync, false);
+    store.destroy();
+  } finally {
+    globalThis.chrome = prevChrome;
+  }
+});
+
+test('Settings sanitizers clamp bounds and upgrade legacy implicit flash-lite AI Sync default', () => {
+  const rhythm = sanitizeRhythm({
+    enabled: true,
+    mode: 'invalid_mode',
+    pulseScale: 9.9,
+    unstressedOpacity: 10,
+    boxOpacity: 99,
+    timingOffset: -2.0,
+  });
+  assert.deepEqual(rhythm, {
+    enabled: true,
+    mode: 'repeat_pulse',
+    pulseScale: 1.08,
+    unstressedOpacity: 50,
+    boxOpacity: 50,
+    timingOffset: -0.5,
+  });
+
+  // Implicit legacy flash-lite upgrades to gemini-3.5-transcribe
+  const upgraded = sanitizeSettingsV2({
+    aiSync: { model: 'gemini-3.5-flash-lite', modelExplicitlyChosen: false },
+  });
+  assert.equal(upgraded.shared.aiSync.model, 'gemini-3.5-transcribe');
+
+  // Explicit user selection of flash-lite is preserved
+  const preserved = sanitizeSettingsV2({
+    aiSync: { model: 'gemini-3.5-flash-lite', modelExplicitlyChosen: true },
+  });
+  assert.equal(preserved.shared.aiSync.model, 'gemini-3.5-flash-lite');
+});
+
+test('SettingsStore syncs live changes from chrome.storage.onChanged and supports resetHotkey', async () => {
+  const prevChrome = globalThis.chrome;
+  const mockStorage = createMockChromeStorage();
+  globalThis.chrome = { storage: mockStorage };
+
+  try {
+    const store = new SettingsStore({ platformId: 'netflix' });
+    await store.load();
+
+    const snapshots = [];
+    const unsub = store.subscribe((s) => snapshots.push(s));
+
+    await store.updateHotkey('toggleRhythm', { code: 'KeyM' });
+    assert.equal(store.get().hotkeys.toggleRhythm.code, 'KeyM');
+    await store.resetHotkey('toggleRhythm');
+    assert.equal(store.get().hotkeys.toggleRhythm.code, 'KeyN');
+
+    // Cross-tab storage update event
+    const nextV2 = sanitizeSettingsV2({
+      schemaVersion: 2,
+      shared: { enabled: false },
+      platforms: { netflix: { primary: { verticalPos: 19 } } },
+    });
+    mockStorage.emitChange({ [SETTINGS_STORAGE_KEY]: { newValue: nextV2 } }, 'local');
+
+    assert.equal(store.get().enabled, false);
+    assert.equal(store.get().primary.verticalPos, 19);
+    assert.ok(snapshots.length >= 3);
+
+    unsub();
+    store.destroy();
+  } finally {
+    globalThis.chrome = prevChrome;
+  }
+});
+
+test('sanitizeSettingsV2 seeds legacy shared feature toggles into existing platform buckets without cross-platform collisions', async () => {
+  const prevChrome = globalThis.chrome;
+  const mockStorage = createMockChromeStorage({
+    [SETTINGS_STORAGE_KEY]: {
+      schemaVersion: 2,
+      shared: {
+        enabled: true,
+        chunkEnabled: true,
+        aiSync: { enabled: true, apiKey: 'AIza-legacy-key', model: 'gemini-3.5-transcribe' },
+        chunkFilter: { preset: 'minimal' },
+        rhythm: { enabled: true, mode: 'always', timingOffset: -0.15 },
+      },
+      platforms: {
+        disney: { primary: { verticalPos: 12 } },
+      },
+    },
+  });
+  globalThis.chrome = { storage: mockStorage };
+
+  try {
+    const store = new SettingsStore({ platformId: 'disney' });
+    await store.load();
+
+    // Existing Disney+ bucket inherits legacy shared values seamlessly
+    const d = store.getForPlatform('disney');
+    assert.equal(d.aiSync.enabled, true);
+    assert.equal(d.aiSync.apiKey, 'AIza-legacy-key');
+    assert.equal(d.chunkEnabled, true);
+    assert.equal(d.chunkFilter.preset, 'minimal');
+    assert.equal(d.rhythm.enabled, true);
+    assert.equal(d.rhythm.timingOffset, -0.15);
+
+    // Unconfigured Netflix bucket starts clean (OFF defaults) while still sharing API credentials
+    const n = store.getForPlatform('netflix');
+    assert.equal(n.aiSync.apiKey, 'AIza-legacy-key');
+    assert.equal(n.aiSync.enabled, false);
+    assert.equal(n.chunkEnabled, false);
+    assert.equal(n.chunkFilter.preset, 'immersion');
+    assert.equal(n.rhythm.enabled, false);
+
+    // Toggling Disney+ AI Sync OFF leaves Netflix unaffected and strips legacy keys from shared
+    await store.updateAiSync({ enabled: false });
+    assert.equal(store.getForPlatform('disney').aiSync.enabled, false);
+    assert.equal(store.getForPlatform('netflix').aiSync.enabled, false);
+
+    store.destroy();
+  } finally {
+    globalThis.chrome = prevChrome;
+  }
+});
+
+test('attachSidePanelPointerAutoBlur blurs pointer-activated controls while preserving keyboard nav and text inputs', () => {
+  const createBus = () => {
+    const map = new Map();
+    return {
+      addEventListener(type, fn, capture = false) {
+        const key = `${type}:${Boolean(capture)}`;
+        if (!map.has(key)) map.set(key, new Set());
+        map.get(key).add(fn);
+      },
+      removeEventListener(type, fn, capture = false) {
+        const key = `${type}:${Boolean(capture)}`;
+        map.get(key)?.delete(fn);
+      },
+      emit(type, event = {}, capture = false) {
+        const key = `${type}:${Boolean(capture)}`;
+        for (const fn of map.get(key) || []) fn(event);
+      },
+    };
+  };
+
+  const docBus = createBus();
+  const winBus = createBus();
+  const doc = {
+    activeElement: null,
+    addEventListener: docBus.addEventListener,
+    removeEventListener: docBus.removeEventListener,
+  };
+  const win = {
+    addEventListener: winBus.addEventListener,
+    removeEventListener: winBus.removeEventListener,
+  };
+
+  const makeEl = (tagName, type = '') => {
+    const el = {
+      tagName,
+      type,
+      blurred: 0,
+      blur() {
+        this.blurred += 1;
+        if (doc.activeElement === this) doc.activeElement = null;
+      },
+      closest(selector) {
+        const parts = selector.split(',').map((s) => s.trim().toLowerCase());
+        const tag = tagName.toLowerCase();
+        const t = type.toLowerCase();
+        for (const part of parts) {
+          if (part === tag) return el;
+          const m = /^([a-z]+)\[type="([^"]+)"\]$/.exec(part);
+          if (m && m[1] === tag && m[2] === t) return el;
+        }
+        return null;
+      },
+    };
+    return el;
+  };
+
+  const detach = attachSidePanelPointerAutoBlur(doc, win);
+
+  // 1) Mouse click on a button / switch blurs it immediately
+  const switchBtn = makeEl('BUTTON', 'button');
+  doc.activeElement = switchBtn;
+  docBus.emit('pointerdown', {}, true);
+  docBus.emit('click', { target: switchBtn, detail: 1 }, false);
+  assert.equal(switchBtn.blurred, 1);
+  assert.equal(doc.activeElement, null);
+
+  // 2) Label-forwarded synthetic click (detail === 0 after pointerdown) blurs checkbox/switch
+  const checkbox = makeEl('INPUT', 'checkbox');
+  doc.activeElement = checkbox;
+  docBus.emit('pointerdown', {}, true);
+  docBus.emit('click', { target: checkbox, detail: 0 }, false);
+  assert.equal(checkbox.blurred, 1);
+  assert.equal(doc.activeElement, null);
+
+  // 3) Keyboard Tab + Enter activation (detail === 0, keyboard modality) preserves focus
+  const subTabBtn = makeEl('BUTTON', 'button');
+  doc.activeElement = subTabBtn;
+  docBus.emit('keydown', { key: 'Tab' }, true);
+  docBus.emit('click', { target: subTabBtn, detail: 0 }, false);
+  assert.equal(subTabBtn.blurred, 0);
+  assert.equal(doc.activeElement, subTabBtn);
+
+  // 4) Modifier-only key (Alt) before pointer click does NOT block auto-blur
+  const starBtn = makeEl('BUTTON', 'button');
+  doc.activeElement = starBtn;
+  docBus.emit('pointerdown', {}, true);
+  docBus.emit('keydown', { key: 'Alt' }, true);
+  docBus.emit('click', { target: starBtn, detail: 0 }, false);
+  assert.equal(starBtn.blurred, 1);
+
+  // 5) <select> does NOT blur on click (keeps native menu open), blurs on pointer change,
+  //    and preserves focus on keyboard change
+  const langSelect = makeEl('SELECT');
+  doc.activeElement = langSelect;
+  docBus.emit('pointerdown', {}, true);
+  docBus.emit('click', { target: langSelect, detail: 1 }, false);
+  assert.equal(langSelect.blurred, 0);
+  docBus.emit('change', { target: langSelect }, false);
+  assert.equal(langSelect.blurred, 1);
+  assert.equal(doc.activeElement, null);
+
+  doc.activeElement = langSelect;
+  docBus.emit('keydown', { key: 'ArrowDown' }, true);
+  docBus.emit('change', { target: langSelect }, false);
+  assert.equal(langSelect.blurred, 1);
+  assert.equal(doc.activeElement, langSelect);
+
+  // 6) Range slider blurs on pointerup release (even when dragged and returned to same value)
+  const rangeInput = makeEl('INPUT', 'range');
+  doc.activeElement = rangeInput;
+  docBus.emit('pointerdown', {}, true);
+  winBus.emit('pointerup', {}, false);
+  assert.equal(rangeInput.blurred, 1);
+  assert.equal(doc.activeElement, null);
+
+  // 7) Color picker blurs on pointer change without blocking initial picker open on click
+  const colorInput = makeEl('INPUT', 'color');
+  doc.activeElement = colorInput;
+  docBus.emit('pointerdown', {}, true);
+  docBus.emit('click', { target: colorInput, detail: 1 }, false);
+  assert.equal(colorInput.blurred, 0);
+  docBus.emit('change', { target: colorInput }, false);
+  assert.equal(colorInput.blurred, 1);
+  assert.equal(doc.activeElement, null);
+
+  // 8) Text & password inputs are never auto-blurred
+  const textInput = makeEl('INPUT', 'text');
+  doc.activeElement = textInput;
+  docBus.emit('pointerdown', {}, true);
+  docBus.emit('click', { target: textInput, detail: 1 }, false);
+  docBus.emit('change', { target: textInput }, false);
+  winBus.emit('pointerup', {}, false);
+  assert.equal(textInput.blurred, 0);
+  assert.equal(doc.activeElement, textInput);
+
+  // 9) Clicking a button that already moved focus to a text input does NOT blur the input
+  const findBtn = makeEl('BUTTON', 'button');
+  doc.activeElement = textInput;
+  docBus.emit('pointerdown', {}, true);
+  docBus.emit('click', { target: findBtn, detail: 1 }, false);
+  assert.equal(findBtn.blurred, 0);
+  assert.equal(textInput.blurred, 0);
+  assert.equal(doc.activeElement, textInput);
+
+  // 10) Detach cleanly removes listeners
+  detach();
+  const afterBtn = makeEl('BUTTON', 'button');
+  doc.activeElement = afterBtn;
+  docBus.emit('pointerdown', {}, true);
+  docBus.emit('click', { target: afterBtn, detail: 1 }, false);
+  assert.equal(afterBtn.blurred, 0);
+});
