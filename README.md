@@ -100,7 +100,7 @@ git clone git@github.com:stockerman7/lingsody.git
 # 통합(Disney+ & Netflix) 매니페스트 생성
 npm run build:manifest
 
-# 통합 CWS 제출용 ZIP 패키징 -> dist/lingsody-unified-v1.3.7.zip
+# 통합 CWS 제출용 ZIP 패키징 -> dist/lingsody-unified-v1.3.8.zip
 npm run package
 ```
 

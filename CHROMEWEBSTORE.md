@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — Lingsody
 
-> Last Updated: 2026-12-26 (`v1.3.7`, Unified Disney+ & Netflix Release)
+> Last Updated: 2026-12-26 (`v1.3.8`, Unified Disney+ & Netflix Release)
 
 ## Store Listing
 
@@ -18,7 +18,7 @@ Where language becomes rhythm. Turn Disney+ and Netflix into a dedicated languag
 
 What's New:
 
-- v1.3.7 (Lingsody Unified Launch): Unified Disney+ & Netflix support in one extension with dynamic per-platform theming and isolated per-platform learning settings; added Side Panel pointer auto-blur so hotkeys work immediately after clicks without clicking empty space; reset AI Auto-Sync to OFF by default on new episodes; pinned the `Aa` list text size slider beside Search with dynamic AI Sync / Retry buttons to its left; finalized the frameless gradient `L` Lingsody icon.
+- v1.3.8 (Lingsody Unified CWS Release): Packaging & store-listing polish for initial Chrome Web Store submission (`1280×800` 5-slide global screenshots + `440×280` small promo tile, 24-bit RGB PNG) with unified Disney+ & Netflix support, dynamic per-platform theming and isolated per-platform learning settings, Side Panel pointer auto-blur, per-episode AI Auto-Sync default OFF reset, pinned `Aa` list text size slider beside Search, and the finalized frameless gradient `L` Lingsody icon.
 
 Key Features:
 
@@ -54,7 +54,7 @@ Guide & Privacy:
 
 최근 업데이트:
 
-- v1.3.7 (Lingsody 통합 출시): Disney+와 Netflix를 하나의 확장 프로그램으로 통합(플랫폼별 자동 테마·학습 설정 격리), 사이드 패널 클릭 직후 포커스 자동 해제로 여백 클릭 없는 단축키 즉시 동작, 다음 에피소드 이동 시 AI 싱크 기본 OFF 초기화, 자막 탭 `Aa` 슬라이더 검색 버튼 옆 고정(동적 AI 싱크 버튼 좌측 배치), 투명 배경 그라데이션 필기체 `L` 아이콘 확정.
+- v1.3.8 (Lingsody 통합 CWS 출시): Chrome Web Store 신규 제출용 패키지(`v1.3.8`) 및 홍보 에셋(1280×800 글로벌 스크린샷 5장, 440×280 스몰 프로모 타일) 완비. Disney+·Netflix 통합 지원(플랫폼별 자동 테마·학습 설정 격리), 사이드 패널 클릭 직후 포커스 자동 해제, 다음 에피소드 AI 싱크 기본 OFF 초기화, 자막 탭 `Aa` 슬라이더 검색 버튼 옆 고정, 투명 배경 그라데이션 필기체 `L` 아이콘 포함.
 
 주요 기능:
 
@@ -100,14 +100,14 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 |-------|-----------|--------|----------|
 | Store Icon [REQUIRED] | 128×128 PNG | ✅ Ready | `icons/icon-128.png` |
 | Bilingual Visual Guide (EN/KO) | 2400×1640 / 3200×1960 (2× Retina) | ✅ Ready | `docs/assets/{en,ko}/guide-01..07.png`, `shortcut-keyboard-map.png` |
-| CWS Store Screenshots [REQUIRED] | 1280×800 PNG | ⏳ Export from live Disney+ & Netflix / `docs/assets/` before upload | `store-assets/` |
-| Small Promo Tile [RECOMMENDED] | 440×280 PNG | ⏳ Optional | `store-assets/` |
+| CWS Store Screenshots [REQUIRED] | 1280×800 24-bit RGB PNG (no alpha) × 5 | ✅ Ready | `store-assets/cws-01-dual-subtitles.png` .. `cws-05-ai-sync-hotkeys.png` |
+| Small Promo Tile [RECOMMENDED] | 440×280 24-bit RGB PNG (no alpha) | ✅ Ready | `store-assets/cws-small-promo-440x280.png` |
 
 ---
 
 ## Permissions Justification
 
-> **Status Guide (`v1.3.7`)**: Initial unified Lingsody Chrome Web Store submission covering Disney+ and Netflix.
+> **Status Guide (`v1.3.8`)**: Initial unified Lingsody Chrome Web Store submission covering Disney+ and Netflix.
 
 | Permission | Type | Status | Justification (Copy directly into CWS Privacy tab) |
 | :--- | :--- | :--- | :--- |
@@ -164,7 +164,8 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 
 | Version | Date | Changes | Status |
 | :--- | :--- | :--- | :--- |
-| 1.3.7 | 2026-12-26 | Initial unified Chrome Web Store release of **Lingsody** combining Disney+ and Netflix under a single platform-isolated MV3 architecture: unified `lp_*_v2` storage with per-platform learning state isolation (`aiSync`, `chunkEnabled`, `chunkFilter`, `rhythm`) and fair-share 7.5MB/200ep chunk cache; dynamic per-platform theming (Disney+ Mint/Teal & Netflix Red); Side Panel pointer auto-blur (`focus-guard.js`) and `Space`/modifier forwarding; per-episode AI Auto-Sync auto-OFF reset on next episode/non-playback route; `[Subtitles]` toolbar pinning `Aa` text size slider beside Search with dynamic AI Sync button to its left; `playbackRate`-scaled English prosody rhythm visualization; frameless gradient cursive `L` Lingsody icons (active + OFF); 385/385 EN/KO i18n keys and 121/121 unit tests passing. | Ready for Upload |
+| 1.3.8 | 2026-12-26 | CWS submission release bump (`dist/lingsody-unified-v1.3.8.zip`) + completed 24-bit RGB CWS store graphics (`store-assets/cws-01..05.png` 1280×800 + `cws-small-promo-440x280.png` 440×280) and synchronized GitHub Pages / listing metadata. | Ready for Upload |
+| 1.3.7 | 2026-12-26 | Initial unified Chrome Web Store release of **Lingsody** combining Disney+ and Netflix under a single platform-isolated MV3 architecture: unified `lp_*_v2` storage with per-platform learning state isolation (`aiSync`, `chunkEnabled`, `chunkFilter`, `rhythm`) and fair-share 7.5MB/200ep chunk cache; dynamic per-platform theming (Disney+ Mint/Teal & Netflix Red); Side Panel pointer auto-blur (`focus-guard.js`) and `Space`/modifier forwarding; per-episode AI Auto-Sync auto-OFF reset on next episode/non-playback route; `[Subtitles]` toolbar pinning `Aa` text size slider beside Search with dynamic AI Sync button to its left; `playbackRate`-scaled English prosody rhythm visualization; frameless gradient cursive `L` Lingsody icons (active + OFF); 385/385 EN/KO i18n keys and 121/121 unit tests passing. | Superseded by 1.3.8 |
 
 ---
 
