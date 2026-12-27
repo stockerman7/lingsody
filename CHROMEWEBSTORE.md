@@ -141,6 +141,7 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 
 ## Privacy Policy & Links
 
+- **Chrome Web Store URL (Published)**: `https://chromewebstore.google.com/detail/kmhgphdkmgkjgcfonjfcgefjhcdjeeig` (`ID: kmhgphdkmgkjgcfonjfcgefjhcdjeeig`)
 - **Privacy Policy URL** [REQUIRED]: `https://stockerman7.github.io/lingsody/privacy/` *(mirror: `https://github.com/stockerman7/lingsody/blob/main/PRIVACY.md`)*
 - **Homepage URL**: `https://stockerman7.github.io/lingsody/`
 - **Support URL**: `https://github.com/stockerman7/lingsody/issues`
@@ -155,7 +156,7 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 | Version | Date | Changes | Status |
 | :--- | :--- | :--- | :--- |
 | 1.3.9 | 2026-12-27 | Per-platform ON/OFF (`enabled`) isolation in `lp_settings_v2.platforms[platformId]` with seamless `shared.enabled` legacy fallback; tab-scoped toolbar icon/badge/tooltip (per-platform toggle on OTT tabs, ignored with idle icon on non-OTT tabs); platform-scoped Side Panel header switch tooltip; simplified CWS listing copy; 390/390 EN/KO i18n keys and 122/122 unit tests passing. | Ready for Upload |
-| 1.3.8 | 2026-12-26 | CWS submission release bump (`dist/lingsody-unified-v1.3.8.zip`) + completed 24-bit RGB CWS store graphics (`store-assets/cws-01..05.png` 1280×800 + `cws-small-promo-440x280.png` 440×280) and synchronized GitHub Pages / listing metadata. | Superseded by 1.3.9 |
+| 1.3.8 | 2026-12-26 | Initial Published Chrome Web Store release (`dist/lingsody-unified-v1.3.8.zip`) + completed 24-bit RGB CWS store graphics (`store-assets/cws-01..05.png` 1280×800 + `cws-small-promo-440x280.png` 440×280) and synchronized GitHub Pages / listing metadata. | Published |
 | 1.3.7 | 2026-12-26 | Initial unified Chrome Web Store release of **Lingsody** combining Disney+ and Netflix under a single platform-isolated MV3 architecture: unified `lp_*_v2` storage with per-platform learning state isolation (`aiSync`, `chunkEnabled`, `chunkFilter`, `rhythm`) and fair-share 7.5MB/200ep chunk cache; dynamic per-platform theming (Disney+ Mint/Teal & Netflix Red); Side Panel pointer auto-blur (`focus-guard.js`) and `Space`/modifier forwarding; per-episode AI Auto-Sync auto-OFF reset on next episode/non-playback route; `[Subtitles]` toolbar pinning `Aa` text size slider beside Search with dynamic AI Sync button to its left; `playbackRate`-scaled English prosody rhythm visualization; frameless gradient cursive `L` Lingsody icons (active + OFF); 385/385 EN/KO i18n keys and 121/121 unit tests passing. | Superseded by 1.3.8 |
 
 ---
@@ -177,7 +178,7 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 ```text
 📢 통합 후속작 [Lingsody] 출시 안내
 이 확장 프로그램은 Disney+와 Netflix를 함께 지원하는 공식 통합 후속작 'Lingsody — AI Chunk + Dual Subtitles Language Player'로 이전되었습니다.
-👉 Lingsody 설치하기: <LINGSODY_CWS_URL>
+👉 Lingsody 설치하기: https://chromewebstore.google.com/detail/kmhgphdkmgkjgcfonjfcgefjhcdjeeig
 ※ Lingsody를 설치하신 뒤에는 자막·단축키 중복을 방지하기 위해 기존 'Language Player for Disney+' 확장을 비활성화하거나 삭제해 주세요. 본 항목은 약 4주간의 이전 안내 기간 후 신규 게시가 중단될 예정입니다.
 ```
 
@@ -185,6 +186,6 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 ```text
 📢 Moved to Our Unified Successor: Lingsody (Disney+ & Netflix)
 This extension has been succeeded by 'Lingsody — AI Chunk + Dual Subtitles Language Player', supporting both Disney+ and Netflix in a single extension with all latest updates.
-👉 Install Lingsody: <LINGSODY_CWS_URL>
+👉 Install Lingsody: https://chromewebstore.google.com/detail/kmhgphdkmgkjgcfonjfcgefjhcdjeeig
 * After installing Lingsody, please disable or remove 'Language Player for Disney+' to avoid overlapping subtitles or hotkeys. This legacy listing will be unpublished after a ~4-week migration notice period.
 ```

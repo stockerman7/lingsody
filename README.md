@@ -6,6 +6,7 @@
 **Lingsody**는 **Disney+와 Netflix** 시청 중 영어 공부와 외국어 쉐도잉을 돕기 위해 제작된 초경량 **Chrome Extension (Manifest V3)** 입니다.  
 외부 런타임 의존성·빌드 과정 없이 순수 JavaScript로 동작하며, **이중 커스텀 자막**, **AI 영어 청크 호버 사전 & 자막 클릭 1회 재생**, **영어 리듬(강세·운율) 시각화**, **Chrome 사이드 패널 대본 & 북마크**, **0.01초 정밀 AI 자동 싱크**, **한/영 IME 독립 단축키**를 하나의 확장 프로그램으로 제공합니다.
 
+- **Chrome Web Store 설치**: [Install Lingsody](https://chromewebstore.google.com/detail/kmhgphdkmgkjgcfonjfcgefjhcdjeeig)
 - **사용법 안내 (GitHub Pages)**: [English Guide](https://stockerman7.github.io/lingsody/) · [한국어 안내](https://stockerman7.github.io/lingsody/ko/)
 - **개인정보처리방침**: [Privacy Policy](https://stockerman7.github.io/lingsody/privacy/) · [PRIVACY.md](PRIVACY.md)
 
