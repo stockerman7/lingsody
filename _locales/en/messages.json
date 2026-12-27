@@ -17,6 +17,30 @@
   "actionTitleOff": {
     "message": "Lingsody: OFF (Click to turn on)"
   },
+  "actionTitlePlatformOn": {
+    "message": "Lingsody ($PLATFORM$): ON (Click to turn off)",
+    "placeholders": {
+      "platform": {
+        "content": "$1"
+      }
+    }
+  },
+  "actionTitlePlatformOff": {
+    "message": "Lingsody ($PLATFORM$): OFF (Click to turn on)",
+    "placeholders": {
+      "platform": {
+        "content": "$1"
+      }
+    }
+  },
+  "actionTitleUnsupported": {
+    "message": "Lingsody (Available on $PLATFORMS$)",
+    "placeholders": {
+      "platforms": {
+        "content": "$1"
+      }
+    }
+  },
   "cmdToggleExtension": {
     "message": "Toggle extension On/Off",
     "description": "Shortcut description for toggling the extension."
@@ -37,6 +61,22 @@
   },
   "hdrToggleAria": {
     "message": "Toggle extension On/Off"
+  },
+  "hdrTogglePlatformTitle": {
+    "message": "Toggle $PLATFORM$ On/Off (chrome://extensions/shortcuts)",
+    "placeholders": {
+      "platform": {
+        "content": "$1"
+      }
+    }
+  },
+  "hdrTogglePlatformAria": {
+    "message": "Toggle $PLATFORM$ On/Off",
+    "placeholders": {
+      "platform": {
+        "content": "$1"
+      }
+    }
   },
   "hdrAiSyncLabel": {
     "message": "AI Sync"

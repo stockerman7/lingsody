@@ -15,7 +15,7 @@
 
 - **지원 OTT**: **Disney+** (`https://*.disneyplus.com/*`) · **Netflix** (`https://www.netflix.com/*`)
 - **동적 플랫폼 테마**: 현재 활성 탭에 맞춰 사이드 패널 포인트 컬러와 배지가 자동 전환됩니다 (`Lingsody · Disney+` 민트/틸 / `Lingsody · Netflix` 레드).
-- **플랫폼별 학습 설정 격리 (`lp_settings_v2`)**: 주/보조 자막 언어·위치·가림, `AI Sync`, `AI Chunk`, 청크 표시 필터, 리듬 설정은 플랫폼별로 독립 저장되며, API 키·단축키·공통 스타일은 공유됩니다.
+- **플랫폼별 학습 설정 & ON/OFF 격리 (`lp_settings_v2`)**: 플랫폼별 확장 전원(`enabled`), 주/보조 자막 언어·위치·가림, `AI Sync`, `AI Chunk`, 청크 표시 필터, 리듬 설정은 Disney+와 Netflix별로 독립 저장되며, API 키·단축키·공통 스타일은 공유됩니다. (툴바 아이콘 클릭 및 `Alt+Shift+L`은 지원 OTT 탭에서 해당 플랫폼만 전환하며 일반 웹 탭에서는 무시됩니다.)
 - **멀티탭 독립 제어**: Disney+와 Netflix 탭을 동시에 열어 두어도 탭별 사이드 패널·오디오 캡처·스토리지가 서로 간섭하지 않습니다.
 - **공정 할당 캐시 (Fair-Share Quota)**: 통합 7.5MB / 최대 200편 청크 LRU 캐시 내에서 플랫폼당 최소 3.0MB / 80편을 보장해 한쪽 OTT의 캐시가 다른 쪽 캐시를 밀어내지 않습니다.
 
@@ -48,7 +48,7 @@
 - **3가지 모드 & 단축키 `N`**: `항상 펄스` / `반복 시 펄스` / `반복 시만`, 미세 펄스 강도(`1.00×~1.08×`), 비강세 투명도(`50%~100%`), 박스 불투명도(`10%~50%`), 타이밍 미세 보정(`±0.50s`), `기본값으로 초기화` 버튼 지원
 
 ### 4. Chrome 사이드 패널 (`자막` · `스타일` · `단축키` · `API`) & 다국어 자동 전환
-- **다국어 UI 자동 전환 (`chrome.i18n`)**: 브라우저 언어에 따라 영어(기본 `en`) ↔ 한국어(`ko`) 자동 전환 (385개 키 1:1 패리티)
+- **다국어 UI 자동 전환 (`chrome.i18n`)**: 브라우저 언어에 따라 영어(기본 `en`) ↔ 한국어(`ko`) 자동 전환 (390개 키 1:1 패리티)
 - **여백 클릭 없는 포인터 자동 포커스 해제 (`focus-guard.js`)**: 스위치·버튼·드롭다운·슬라이더 클릭 직후 자동 `blur()` 처리 및 사이드 패널 포커스 상태 `Space`·호버 수식키(`Alt`/`Shift`/`Ctrl`) 중계로 단축키 즉시 동작
 - **실시간 대본 & 북마크 쉐도잉**: `0.01초` 타임스탬프, 검색(`⌘F`/`Ctrl+F`), 검색 버튼 옆 고정 `Aa` 3단계 글자 크기 슬라이더, 청크 점선 밑줄, 별표 북마크(`B`) 및 북마크 필터(`V`) 연속 구간 1회 재생, 우클릭 Google 이미지 검색 지원
 
@@ -100,7 +100,7 @@ git clone git@github.com:stockerman7/lingsody.git
 # 통합(Disney+ & Netflix) 매니페스트 생성
 npm run build:manifest
 
-# 통합 CWS 제출용 ZIP 패키징 -> dist/lingsody-unified-v1.3.8.zip
+# 통합 CWS 제출용 ZIP 패키징 -> dist/lingsody-unified-v1.3.9.zip
 npm run package
 ```
 
@@ -113,7 +113,7 @@ npm run package
 ├── manifest.base.json           # 공통 MV3 매니페스트 베이스 (권한, 아이콘, 버전)
 ├── manifest.json                # 통합(Disney+ & Netflix) 생성 매니페스트
 ├── package.json                 # Node 내장 테스트 및 빌드/검증 스크립트 (외부 의존성 0)
-├── _locales/                    # 다국어(en 기본 / ko) 로캘 카탈로그 (385개 키 1:1 패리티)
+├── _locales/                    # 다국어(en 기본 / ko) 로캘 카탈로그 (390개 키 1:1 패리티)
 ├── icons/                       # Lingsody 활성(4종) · OFF(4종) PNG 아이콘
 ├── docs/                        # GitHub Pages 한/영 가이드 및 개인정보처리방침
 ├── scripts/                     # verify-all.sh (5-Gate 검증), build-manifest.mjs, package-cws.sh
@@ -126,7 +126,7 @@ npm run package
 │   ├── offscreen/               # 탭 오디오 캡처용 Offscreen Document
 │   ├── sidepanel/               # Chrome Side Panel 컨트롤러, focus-guard.js, 스타일
 │   └── ui/                      # Shadow DOM 오버레이, 청크 팝업, 재시청 모달, 플로팅 트리거, 4개 탭 UI
-└── tests/                       # Node 내장 테스트 러너 기반 단위 테스트 (121개)
+└── tests/                       # Node 내장 테스트 러너 기반 단위 테스트 (122개)
 ```
 
 ---
@@ -142,8 +142,8 @@ npm run verify
 1. **구문 검증**: `src/`, `tests/`, `scripts/` 전체 63개 JS/MJS 파일 `node --check`
 2. **Trusted Types CSP**: `src/` 전역 `innerHTML` / `outerHTML` / `insertAdjacentHTML` **0건**
 3. **플랫폼 어댑터 격리**: 공통 계층에서 `platforms/disney` 또는 `platforms/netflix` 직접 import **0건**
-4. **다국어 패리티**: `_locales/{en,ko}/messages.json` **385/385 키** 및 플레이스홀더 1:1 일치 + Chromium `MessageBundle` 문법 검증
-5. **단위 테스트**: `npm test` **121 / 121 통과** (15개 테스트 파일)
+4. **다국어 패리티**: `_locales/{en,ko}/messages.json` **390/390 키** 및 플레이스홀더 1:1 일치 + Chromium `MessageBundle` 문법 검증
+5. **단위 테스트**: `npm test` **122 / 122 통과** (15개 테스트 파일)
 
 ---
 

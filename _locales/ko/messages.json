@@ -17,6 +17,30 @@
   "actionTitleOff": {
     "message": "Lingsody: 꺼짐 (클릭하여 켜기)"
   },
+  "actionTitlePlatformOn": {
+    "message": "Lingsody ($PLATFORM$): 켜짐 (클릭하여 끄기)",
+    "placeholders": {
+      "platform": {
+        "content": "$1"
+      }
+    }
+  },
+  "actionTitlePlatformOff": {
+    "message": "Lingsody ($PLATFORM$): 꺼짐 (클릭하여 켜기)",
+    "placeholders": {
+      "platform": {
+        "content": "$1"
+      }
+    }
+  },
+  "actionTitleUnsupported": {
+    "message": "Lingsody ($PLATFORMS$에서 사용 가능)",
+    "placeholders": {
+      "platforms": {
+        "content": "$1"
+      }
+    }
+  },
   "cmdToggleExtension": {
     "message": "확장 프로그램 On/Off 전환",
     "description": "확장 프로그램 켜기/끄기 단축키 설명."
@@ -37,6 +61,22 @@
   },
   "hdrToggleAria": {
     "message": "확장 프로그램 On/Off"
+  },
+  "hdrTogglePlatformTitle": {
+    "message": "$PLATFORM$ On/Off 전환 (chrome://extensions/shortcuts)",
+    "placeholders": {
+      "platform": {
+        "content": "$1"
+      }
+    }
+  },
+  "hdrTogglePlatformAria": {
+    "message": "$PLATFORM$ On/Off 전환",
+    "placeholders": {
+      "platform": {
+        "content": "$1"
+      }
+    }
   },
   "hdrAiSyncLabel": {
     "message": "AI 싱크"

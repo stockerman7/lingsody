@@ -13,8 +13,10 @@ import {
   SETTINGS_STORAGE_KEY,
   SettingsStore,
   formatKeyCode,
+  isPlatformEnabled,
   sanitizeRhythm,
   sanitizeSettingsV2,
+  setPlatformEnabledInV2,
 } from '../../src/storage/settings.js';
 import { attachSidePanelPointerAutoBlur } from '../../src/sidepanel/focus-guard.js';
 
@@ -237,7 +239,7 @@ test('SettingsStore v2 isolates per-platform learning state (tracks, aiSync.enab
     );
     await store.updateTrack('secondary', { language: 'ko', verticalPos: 26 }, 'netflix');
 
-    // Update master enabled (shared) + Disney+ learning state (platform-scoped)
+    // Update Disney+ enabled & learning state (platform-scoped)
     await store.update({ enabled: false, chunkEnabled: true });
     await store.updateRhythm({ enabled: true, mode: 'always', pulseScale: 1.07, timingOffset: -0.15 });
     await store.updateChunkFilter({ preset: 'minimal' });
@@ -245,8 +247,8 @@ test('SettingsStore v2 isolates per-platform learning state (tracks, aiSync.enab
     await store.updateChunkApi({ apiKey: 'AIza-chunk-key', searchTabMode: 'new' });
     await store.updateHotkey('toggleChunk', { code: 'KeyX' });
 
-    // Update Netflix learning state independently
-    await store.update({ chunkEnabled: false }, 'netflix');
+    // Update Netflix learning state independently (enabled stays true on Netflix while Disney+ is false)
+    await store.update({ enabled: true, chunkEnabled: false }, 'netflix');
     await store.updateAiSync({ enabled: false }, 'netflix');
     await store.updateChunkFilter({ preset: 'all' }, 'netflix');
     await store.updateRhythm({ enabled: false, mode: 'repeat_only', timingOffset: -0.25 }, 'netflix');
@@ -255,6 +257,7 @@ test('SettingsStore v2 isolates per-platform learning state (tracks, aiSync.enab
     const netflixView = store.getForPlatform('netflix');
 
     // Per-platform fields strictly isolated
+    assert.equal(disneyView.enabled, false);
     assert.equal(disneyView.primary.language, 'en|English [CC]|');
     assert.equal(disneyView.primary.verticalPos, 14);
     assert.equal(disneyView.primary.hidden, true);
@@ -267,6 +270,7 @@ test('SettingsStore v2 isolates per-platform learning state (tracks, aiSync.enab
     assert.equal(disneyView.rhythm.pulseScale, 1.07);
     assert.equal(disneyView.rhythm.timingOffset, -0.15);
 
+    assert.equal(netflixView.enabled, true);
     assert.equal(netflixView.primary.language, 'en-cc|English [CC]|');
     assert.equal(netflixView.primary.verticalPos, 8);
     assert.equal(netflixView.primary.hidden, false);
@@ -281,7 +285,6 @@ test('SettingsStore v2 isolates per-platform learning state (tracks, aiSync.enab
 
     // Shared fields identical across both platforms
     for (const view of [disneyView, netflixView]) {
-      assert.equal(view.enabled, false);
       assert.equal(view.primary.scale, 1.35);
       assert.equal(view.primary.color, '#ffe066');
       assert.equal(view.aiSync.apiKey, 'AIza-test-key');
@@ -293,6 +296,7 @@ test('SettingsStore v2 isolates per-platform learning state (tracks, aiSync.enab
     // Stored under unified v2 key with clean shared/platform separation
     const rawV2 = mockStorage.data[SETTINGS_STORAGE_KEY];
     assert.equal(rawV2.schemaVersion, 2);
+    assert.equal('enabled' in rawV2.shared, false);
     assert.equal('chunkEnabled' in rawV2.shared, false);
     assert.equal('chunkFilter' in rawV2.shared, false);
     assert.equal('rhythm' in rawV2.shared, false);
@@ -409,6 +413,7 @@ test('sanitizeSettingsV2 seeds legacy shared feature toggles into existing platf
     assert.equal(n.chunkEnabled, false);
     assert.equal(n.chunkFilter.preset, 'immersion');
     assert.equal(n.rhythm.enabled, false);
+    assert.equal(n.enabled, true);
 
     // Toggling Disney+ AI Sync OFF leaves Netflix unaffected and strips legacy keys from shared
     await store.updateAiSync({ enabled: false });
@@ -419,6 +424,38 @@ test('sanitizeSettingsV2 seeds legacy shared feature toggles into existing platf
   } finally {
     globalThis.chrome = prevChrome;
   }
+});
+
+test('per-platform enabled helpers isolate OTT toggles and preserve legacy shared.enabled=false', () => {
+  // Fresh defaults: all platforms enabled
+  const fresh = sanitizeSettingsV2(null);
+  assert.equal(isPlatformEnabled(fresh, 'disney'), true);
+  assert.equal(isPlatformEnabled(fresh, 'netflix'), true);
+
+  // Turning Disney+ OFF leaves Netflix ON
+  const disneyOff = setPlatformEnabledInV2(fresh, 'disney', false);
+  assert.equal(isPlatformEnabled(disneyOff, 'disney'), false);
+  assert.equal(isPlatformEnabled(disneyOff, 'netflix'), true);
+
+  // Turning Netflix OFF independently leaves Disney+ unchanged
+  const bothOff = setPlatformEnabledInV2(disneyOff, 'netflix', false);
+  assert.equal(isPlatformEnabled(bothOff, 'disney'), false);
+  assert.equal(isPlatformEnabled(bothOff, 'netflix'), false);
+
+  // Legacy v1.3.8 doc with shared.enabled=false preserves OFF across both platforms until toggled
+  const upgradedOff = sanitizeSettingsV2({
+    schemaVersion: 2,
+    shared: { enabled: false },
+    platforms: { disney: { primary: { verticalPos: 12 } } },
+  });
+  assert.equal('enabled' in upgradedOff.shared, false);
+  assert.equal(isPlatformEnabled(upgradedOff, 'disney'), false);
+  assert.equal(isPlatformEnabled(upgradedOff, 'netflix'), false);
+
+  // Subsequently re-enabling Disney+ alone leaves Netflix OFF
+  const disneyBackOn = setPlatformEnabledInV2(upgradedOff, 'disney', true);
+  assert.equal(isPlatformEnabled(disneyBackOn, 'disney'), true);
+  assert.equal(isPlatformEnabled(disneyBackOn, 'netflix'), false);
 });
 
 test('attachSidePanelPointerAutoBlur blurs pointer-activated controls while preserving keyboard nav and text inputs', () => {

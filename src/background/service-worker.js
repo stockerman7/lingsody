@@ -5,9 +5,14 @@
 
 import { computeAiSyncOffsets, selectCandidateCues } from '../core/ai-sync.js';
 import { t } from '../core/i18n.js';
-import { detectPlatform, getAllMatchPatterns } from '../platforms/registry.js';
+import { detectPlatform, getAllMatchPatterns, getAllPlatforms } from '../platforms/registry.js';
 import { ensureStorageMigrated } from '../storage/migrate.js';
-import { SETTINGS_STORAGE_KEY, sanitizeSettingsV2 } from '../storage/settings.js';
+import {
+  SETTINGS_STORAGE_KEY,
+  isPlatformEnabled,
+  sanitizeSettingsV2,
+  setPlatformEnabledInV2,
+} from '../storage/settings.js';
 import {
   analyzeAudioForSync,
   analyzeChunkBatch,
@@ -127,28 +132,86 @@ async function readSettingsV2() {
   }
 }
 
-async function readEnabledState() {
-  const settings = await readSettingsV2();
-  return typeof settings.shared.enabled === 'boolean' ? settings.shared.enabled : true;
+function formatSupportedPlatformsLabel() {
+  return getAllPlatforms()
+    .map((p) => p.displayName)
+    .filter(Boolean)
+    .join(' · ');
 }
 
-async function syncActionBadge(enabled) {
+async function syncActionBadgeGlobal() {
   try {
-    await chrome.action.setIcon({ path: enabled ? ACTIVE_ICONS : OFF_ICONS });
-    if (enabled) {
-      await chrome.action.setBadgeText({ text: '' });
+    const platformsLabel = formatSupportedPlatformsLabel();
+    await chrome.action.setIcon({ path: OFF_ICONS });
+    await chrome.action.setBadgeText({ text: '' });
+    await chrome.action.setTitle({
+      title: t(
+        'actionTitleUnsupported',
+        [platformsLabel],
+        'Lingsody (Available on $PLATFORMS$)'
+      ),
+    });
+  } catch {
+    // Ignore transient badge/icon update errors
+  }
+}
+
+async function syncActionBadgeForTab(tabId, url, v2) {
+  if (typeof tabId !== 'number') return;
+  try {
+    const platform = detectPlatform(url || '');
+    if (!platform) {
+      const platformsLabel = formatSupportedPlatformsLabel();
+      await chrome.action.setIcon({ tabId, path: OFF_ICONS });
+      await chrome.action.setBadgeText({ tabId, text: '' });
       await chrome.action.setTitle({
-        title: t('actionTitleOn', undefined, 'Lingsody: ON (Click to turn off)'),
+        tabId,
+        title: t(
+          'actionTitleUnsupported',
+          [platformsLabel],
+          'Lingsody (Available on $PLATFORMS$)'
+        ),
+      });
+      return;
+    }
+
+    const enabled = isPlatformEnabled(v2, platform.id);
+    await chrome.action.setIcon({ tabId, path: enabled ? ACTIVE_ICONS : OFF_ICONS });
+    if (enabled) {
+      await chrome.action.setBadgeText({ tabId, text: '' });
+      await chrome.action.setTitle({
+        tabId,
+        title: t(
+          'actionTitlePlatformOn',
+          [platform.displayName],
+          'Lingsody ($PLATFORM$): ON (Click to turn off)'
+        ),
       });
     } else {
-      await chrome.action.setBadgeText({ text: 'OFF' });
-      await chrome.action.setBadgeBackgroundColor({ color: '#374151' });
+      await chrome.action.setBadgeText({ tabId, text: 'OFF' });
+      await chrome.action.setBadgeBackgroundColor({ tabId, color: '#374151' });
       await chrome.action.setTitle({
-        title: t('actionTitleOff', undefined, 'Lingsody: OFF (Click to turn on)'),
+        tabId,
+        title: t(
+          'actionTitlePlatformOff',
+          [platform.displayName],
+          'Lingsody ($PLATFORM$): OFF (Click to turn on)'
+        ),
       });
     }
   } catch {
-    // Ignore transient badge/icon update errors
+    // Tab may have closed or be inaccessible
+  }
+}
+
+async function syncAllTabsActionBadge(v2 = null) {
+  try {
+    const resolvedV2 = v2 ? sanitizeSettingsV2(v2) : await readSettingsV2();
+    await syncActionBadgeGlobal();
+    const tabs = await chrome.tabs.query({});
+    await Promise.all(tabs.map((tab) => syncActionBadgeForTab(tab.id, tab.url, resolvedV2)));
+  } catch {
+    // Ignore transient tab query errors
   }
 }
 
@@ -251,21 +314,30 @@ async function openChunkSearchTab({ url, sourceTab, searchTabMode = 'reuse' }) {
   return { ok: true, tabId: created?.id ?? null, reused: false };
 }
 
-async function toggleExtension() {
+async function toggleExtensionForTab(tab = null) {
   try {
-    const v2 = await readSettingsV2();
-    const currentEnabled = typeof v2.shared.enabled === 'boolean' ? v2.shared.enabled : true;
-    const nextEnabled = !currentEnabled;
+    let targetTab = tab && typeof tab.id === 'number' ? tab : null;
+    if (!targetTab) {
+      try {
+        const [activeTab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        if (activeTab && typeof activeTab.id === 'number') targetTab = activeTab;
+      } catch {
+        // Ignore
+      }
+    }
 
-    const updated = {
-      ...v2,
-      shared: {
-        ...v2.shared,
-        enabled: nextEnabled,
-      },
-    };
+    const platform = detectPlatform(targetTab?.url || '');
+    if (!platform) {
+      // Ignore clicks / toggle shortcut on non-OTT tabs to prevent accidental background changes
+      return;
+    }
+
+    const v2 = await readSettingsV2();
+    const nextEnabled = !isPlatformEnabled(v2, platform.id);
+    const updated = setPlatformEnabledInV2(v2, platform.id, nextEnabled);
+
     await chrome.storage.local.set({ [SETTINGS_STORAGE_KEY]: updated });
-    await syncActionBadge(nextEnabled);
+    await syncAllTabsActionBadge(updated);
   } catch (err) {
     console.error('[Lingsody:sw] Failed to toggle extension state:', err);
   }
@@ -277,14 +349,22 @@ async function toggleExtension() {
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.url || changeInfo.status === 'loading' || changeInfo.status === 'complete') {
-    syncSidePanelForTab(tabId, changeInfo.url || tab.url).catch(() => {});
+    const nextUrl = changeInfo.url || tab.url;
+    syncSidePanelForTab(tabId, nextUrl).catch(() => {});
+    readSettingsV2()
+      .then((v2) => syncActionBadgeForTab(tabId, nextUrl, v2))
+      .catch(() => {});
   }
 });
 
 chrome.tabs.onActivated.addListener(async (activeInfo) => {
   try {
     const tab = await chrome.tabs.get(activeInfo.tabId);
-    await syncSidePanelForTab(tab.id, tab.url);
+    const v2 = await readSettingsV2();
+    await Promise.all([
+      syncSidePanelForTab(tab.id, tab.url),
+      syncActionBadgeForTab(tab.id, tab.url, v2),
+    ]);
   } catch {
     // Ignore closed tab
   }
@@ -295,9 +375,9 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   offscreenExactStartTimes.delete(tabId);
 });
 
-chrome.action.onClicked.addListener(async () => {
+chrome.action.onClicked.addListener(async (tab) => {
   try {
-    await toggleExtension();
+    await toggleExtensionForTab(tab);
   } catch {
     // Ignore transient action errors
   }
@@ -305,7 +385,7 @@ chrome.action.onClicked.addListener(async () => {
 
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command === COMMAND_TOGGLE) {
-    toggleExtension().catch(() => {});
+    toggleExtensionForTab(tab).catch(() => {});
     return;
   }
   if (command === COMMAND_TOGGLE_PANEL) {
@@ -1133,8 +1213,7 @@ async function initializeServiceWorker() {
     await configureSidePanelBehavior();
     await registerContextMenus();
     await chrome.storage.session.set({ [AI_JOB_LOCK_KEY]: 'idle' }).catch(() => {});
-    const enabled = await readEnabledState();
-    await syncActionBadge(enabled);
+    await syncAllTabsActionBadge();
   } catch (err) {
     console.error('[Lingsody:sw] Failed to initialize service worker:', err);
   }
@@ -1151,14 +1230,7 @@ chrome.runtime.onStartup.addListener(() => {
 chrome.storage.onChanged.addListener(async (changes, areaName) => {
   try {
     if (areaName !== 'local' || !changes[SETTINGS_STORAGE_KEY]) return;
-    const next = changes[SETTINGS_STORAGE_KEY].newValue;
-    const enabled =
-      next && next.shared && typeof next.shared.enabled === 'boolean'
-        ? next.shared.enabled
-        : next && typeof next.enabled === 'boolean'
-          ? next.enabled
-          : true;
-    await syncActionBadge(enabled);
+    await syncAllTabsActionBadge(changes[SETTINGS_STORAGE_KEY].newValue);
   } catch {
     // Ignore transient storage badge sync errors
   }

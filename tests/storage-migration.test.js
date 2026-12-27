@@ -333,10 +333,13 @@ test('migrateV1ToV2 converts UUID -> disney:<uuid> and digits -> netflix:<digits
   // Settings split into shared + per-platform buckets
   const s2 = area.store[V2_KEYS.SETTINGS];
   assert.equal(s2.schemaVersion, 2);
+  assert.equal('enabled' in s2.shared, false);
   assert.equal(s2.shared.primaryStyle.scale, 1.2);
+  assert.equal(s2.platforms.disney.enabled, true);
   assert.equal(s2.platforms.disney.primary.verticalPos, 12);
   assert.equal(s2.platforms.disney.chunkEnabled, true);
   assert.equal(s2.platforms.disney.rhythm.enabled, true);
+  assert.equal(s2.platforms.netflix.enabled, true);
   assert.equal(s2.platforms.netflix.secondary.language, 'ko');
   assert.equal(s2.platforms.netflix.chunkEnabled, true);
   assert.equal(s2.platforms.netflix.rhythm.mode, 'always');

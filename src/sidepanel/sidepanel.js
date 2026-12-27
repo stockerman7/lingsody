@@ -104,6 +104,7 @@ class SidePanelController {
     this._brandDot = document.getElementById('dlp-brand-dot');
     this._platformBadge = document.getElementById('dlp-platform-badge');
     this._enabledSwitch = document.getElementById('dlp-enabled-switch');
+    this._enabledWrap = this._enabledSwitch ? this._enabledSwitch.closest('.dlp-switch-wrap') : null;
     this._enabledLabel = document.getElementById('dlp-enabled-label');
     this._aiSwitch = document.getElementById('dlp-ai-switch');
     this._aiLabel = document.getElementById('dlp-ai-label');
@@ -351,10 +352,11 @@ class SidePanelController {
 
     this._connectLifecyclePort();
 
-    // Header Extension ON/OFF toggle
+    // Header Extension ON/OFF toggle (scoped to active tab's OTT platform)
     this._enabledSwitch.addEventListener('click', async () => {
+      if (!this.activePlatform) return;
       const next = this._enabledSwitch.getAttribute('aria-checked') !== 'true';
-      await this.settings.update({ enabled: next });
+      await this.settings.update({ enabled: next }, this.activePlatform.id);
     });
 
     // Header AI Auto-Sync ON/OFF toggle
@@ -1408,6 +1410,32 @@ class SidePanelController {
     this._enabledSwitch.setAttribute('aria-checked', String(enabled));
     this._enabledLabel.textContent = enabled ? 'ON' : 'OFF';
     this._brandDot.classList.toggle('is-off', !enabled);
+
+    if (this.activePlatform && this.activePlatform.displayName) {
+      if (this._enabledWrap) {
+        this._enabledWrap.title = t(
+          'hdrTogglePlatformTitle',
+          [platformDisplayName],
+          'Toggle $PLATFORM$ On/Off (chrome://extensions/shortcuts)'
+        );
+      }
+      this._enabledSwitch.setAttribute(
+        'aria-label',
+        t('hdrTogglePlatformAria', [platformDisplayName], 'Toggle $PLATFORM$ On/Off')
+      );
+    } else {
+      if (this._enabledWrap) {
+        this._enabledWrap.title = t(
+          'hdrToggleTitle',
+          undefined,
+          'Toggle extension On/Off (chrome://extensions/shortcuts)'
+        );
+      }
+      this._enabledSwitch.setAttribute(
+        'aria-label',
+        t('hdrToggleAria', undefined, 'Toggle extension On/Off')
+      );
+    }
 
     if (this._platformBadge) {
       if (this.activePlatform && this.activePlatform.displayName) {

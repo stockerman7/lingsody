@@ -1,9 +1,10 @@
 // Persistent user settings stored in chrome.storage.local under unified v2 schema (`lp_settings_v2`).
-// Global shared preferences (master enabled, subtitle styles, hotkeys, AI/Chunk API credentials/models, list UI)
-// are shared across OTT platforms, while per-platform learning & playback state (track overrides,
+// Global shared preferences (subtitle styles, hotkeys, AI/Chunk API credentials/models, list UI)
+// are shared across OTT platforms, while per-platform playback & learning state (enabled, track overrides,
 // aiSyncEnabled, chunkEnabled, chunkFilter, rhythm) are strictly isolated under `platforms[platformId]`.
 
 import { t } from '../core/i18n.js';
+import { getPlatformIds } from '../platforms/registry.js';
 import { ensureStorageMigrated } from './migrate.js';
 
 export const SETTINGS_STORAGE_KEY = 'lp_settings_v2';
@@ -249,6 +250,7 @@ export const DEFAULT_SECONDARY_STYLE = {
 };
 
 export const DEFAULT_PLATFORM_OVERRIDES = {
+  enabled: true,
   primary: {
     language: '', // '' = auto (English preferred, else first non-forced track)
     hidden: false,
@@ -477,12 +479,20 @@ export function shouldResetAiSyncForEpisode(aiSync, currentEpisodeKey) {
 
 /**
  * Extract sanitized per-platform settings:
+ * - per-platform master `enabled` toggle
  * - primary/secondary track overrides (`language`, `hidden`, `verticalPos`)
  * - per-platform learning feature toggles & profiles (`aiSyncEnabled`, `aiSyncEnabledEpisodeKey`, `chunkEnabled`, `chunkFilter`, `rhythm`)
  */
 export function extractPlatformOverrides(raw, legacyFallbacks = null) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const fb = legacyFallbacks && typeof legacyFallbacks === 'object' ? legacyFallbacks : {};
+
+  const enabled =
+    typeof src.enabled === 'boolean'
+      ? src.enabled
+      : typeof fb.enabled === 'boolean'
+        ? fb.enabled
+        : DEFAULT_PLATFORM_OVERRIDES.enabled;
 
   const aiSyncEnabled =
     typeof src.aiSyncEnabled === 'boolean'
@@ -525,6 +535,7 @@ export function extractPlatformOverrides(raw, legacyFallbacks = null) {
         : null;
 
   return {
+    enabled,
     primary: sanitizeTrackOverride(src.primary, DEFAULT_PLATFORM_OVERRIDES.primary),
     secondary: sanitizeTrackOverride(src.secondary, DEFAULT_PLATFORM_OVERRIDES.secondary),
     aiSyncEnabled,
@@ -541,7 +552,6 @@ function sanitizeSharedSection(rawShared, flatFallback = null) {
   const pick = (key) => (src[key] !== undefined ? src[key] : fb[key]);
 
   return {
-    enabled: typeof pick('enabled') === 'boolean' ? pick('enabled') : DEFAULT_SETTINGS.enabled,
     showSecondaryInList:
       typeof pick('showSecondaryInList') === 'boolean'
         ? pick('showSecondaryInList')
@@ -578,6 +588,7 @@ export function sanitizeSettingsV2(raw) {
   const legacySrc =
     isV2Shape && src.shared && typeof src.shared === 'object' ? src.shared : src;
   const legacyFallbacks = {
+    enabled: typeof legacySrc.enabled === 'boolean' ? legacySrc.enabled : undefined,
     aiSyncEnabled:
       legacySrc.aiSync && typeof legacySrc.aiSync.enabled === 'boolean'
         ? legacySrc.aiSync.enabled
@@ -605,7 +616,8 @@ export function sanitizeSettingsV2(raw) {
     }
   } else if (
     !isV2Shape &&
-    (src.primary ||
+    (src.enabled !== undefined ||
+      src.primary ||
       src.secondary ||
       src.chunkEnabled !== undefined ||
       src.chunkFilter !== undefined ||
@@ -615,11 +627,54 @@ export function sanitizeSettingsV2(raw) {
     platforms[FALLBACK_PLATFORM_BUCKET] = extractPlatformOverrides(src);
   }
 
+  // If upgrading a legacy v2 doc whose global `shared.enabled` was explicitly false,
+  // preserve OFF across all registered platforms that don't have an explicit bucket yet.
+  if (isV2Shape && legacyFallbacks.enabled === false) {
+    for (const rawPid of getPlatformIds()) {
+      const pid = normalizePlatformId(rawPid);
+      if (pid && !platforms[pid]) {
+        platforms[pid] = extractPlatformOverrides(null, legacyFallbacks);
+      }
+    }
+  }
+
   return {
     schemaVersion: 2,
     shared,
     platforms,
   };
+}
+
+/**
+ * Returns whether the given platform is currently enabled (defaults to true).
+ */
+export function isPlatformEnabled(v2OrFlat, platformId = '') {
+  const v2 = sanitizeSettingsV2(v2OrFlat);
+  const pid = normalizePlatformId(platformId);
+  const override =
+    (pid && v2.platforms[pid]) ||
+    (!pid && v2.platforms[FALLBACK_PLATFORM_BUCKET]) ||
+    null;
+  return override ? override.enabled !== false : DEFAULT_PLATFORM_OVERRIDES.enabled;
+}
+
+/**
+ * Pure immutable update: sets `platforms[platformId].enabled` on a v2 settings document.
+ */
+export function setPlatformEnabledInV2(v2OrFlat, platformId, enabled) {
+  const v2 = sanitizeSettingsV2(v2OrFlat);
+  const pid = normalizePlatformId(platformId) || FALLBACK_PLATFORM_BUCKET;
+  const prevBucket = v2.platforms[pid] || extractPlatformOverrides(null);
+  return sanitizeSettingsV2({
+    ...v2,
+    platforms: {
+      ...v2.platforms,
+      [pid]: {
+        ...prevBucket,
+        enabled: Boolean(enabled),
+      },
+    },
+  });
 }
 
 /**
@@ -635,7 +690,7 @@ export function mergePlatformSettings(v2OrFlat, platformId = '') {
     extractPlatformOverrides(null);
 
   return {
-    enabled: v2.shared.enabled,
+    enabled: override.enabled,
     chunkEnabled: override.chunkEnabled,
     showSecondaryInList: v2.shared.showSecondaryInList,
     listTextSize: v2.shared.listTextSize,
@@ -802,7 +857,6 @@ export class SettingsStore {
     const nextPlatforms = { ...this._v2.platforms };
 
     for (const key of [
-      'enabled',
       'showSecondaryInList',
       'listTextSize',
       'chunkApi',
@@ -821,6 +875,14 @@ export class SettingsStore {
       }
       return nextPlatforms[targetPid];
     };
+
+    if (typeof src.enabled === 'boolean') {
+      const prevBucket = ensureBucket();
+      nextPlatforms[targetPid] = {
+        ...prevBucket,
+        enabled: src.enabled,
+      };
+    }
 
     if (src.aiSync && typeof src.aiSync === 'object') {
       const {

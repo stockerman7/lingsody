@@ -75,7 +75,7 @@ function convertV1SettingsToV2(v1) {
     shared.aiSync = sharedAiSync;
   }
 
-  for (const key of ['enabled', 'showSecondaryInList', 'listTextSize', 'chunkApi', 'hotkeys']) {
+  for (const key of ['showSecondaryInList', 'listTextSize', 'chunkApi', 'hotkeys']) {
     if (v1[key] !== undefined) {
       shared[key] = v1[key];
     }
@@ -86,6 +86,9 @@ function convertV1SettingsToV2(v1) {
       primary: { ...primaryOverride },
       secondary: { ...secondaryOverride },
     };
+    if (typeof v1.enabled === 'boolean') {
+      bucket.enabled = v1.enabled;
+    }
     if (typeof v1.chunkEnabled === 'boolean') {
       bucket.chunkEnabled = v1.chunkEnabled;
     }

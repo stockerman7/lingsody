@@ -1,6 +1,6 @@
 {
   "name": "lingsody",
-  "version": "1.3.8",
+  "version": "1.3.9",
   "private": true,
   "description": "Lingsody — AI Chunk + Dual Subtitles Language Player for Disney+ and Netflix",
   "type": "module",
