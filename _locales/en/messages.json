@@ -149,6 +149,17 @@
   "connLive": {
     "message": "Playing · Connected"
   },
+  "legacyImportNoticeText": {
+    "message": "Imported your previous $PLATFORM$ data (settings, bookmarks, sync & chunks). You can now safely remove the old extension.",
+    "placeholders": {
+      "platform": {
+        "content": "$1"
+      }
+    }
+  },
+  "legacyImportDismissAria": {
+    "message": "Dismiss migration notice"
+  },
   "footerHiddenTooltip": {
     "message": "Overlay hidden only · Transcript & seek remain active"
   },

@@ -69,8 +69,29 @@ function safeRuntimeSend(message) {
       }
     }
   } catch {
-    // Side panel may be closed
+    // Side panel may be closed or extension context invalidated
   }
+}
+
+function safeRuntimeSendAsync(message) {
+  try {
+    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+      return Promise.resolve(chrome.runtime.sendMessage(message)).catch((err) => ({
+        ok: false,
+        transient: true,
+        error: String(err && err.message ? err.message : err),
+      }));
+    }
+  } catch (err) {
+    // Guard against synchronous "Extension context invalidated." throws on reload/update
+    return Promise.resolve({
+      ok: false,
+      transient: true,
+      contextInvalidated: true,
+      error: String(err && err.message ? err.message : err),
+    });
+  }
+  return Promise.resolve({ ok: false, transient: true, error: 'Runtime unavailable' });
 }
 
 class LingsodyApp {
@@ -2659,17 +2680,15 @@ class LingsodyApp {
         });
 
         this._chunkLastBatchAt = Date.now();
-        const priorityRes = await chrome.runtime
-          .sendMessage({
-            type: 'DLP_CHUNK_ANALYZE_BATCH',
-            cues: plan.priorityBatch,
-          })
-          .catch((err) => ({ ok: false, transient: true, error: String(err) }));
+        const priorityRes = await safeRuntimeSendAsync({
+          type: 'DLP_CHUNK_ANALYZE_BATCH',
+          cues: plan.priorityBatch,
+        });
 
         releasePriorityPause();
 
-        // Aborted guard: never feed aborted responses into error/delay handler!
-        if (priorityRes?.aborted || runSeq !== this._chunkRunSeq) {
+        // Aborted or invalidated context guard: never feed stale/invalidated responses into error/delay handler!
+        if (priorityRes?.aborted || priorityRes?.contextInvalidated || runSeq !== this._chunkRunSeq) {
           return;
         }
 
@@ -2713,15 +2732,13 @@ class LingsodyApp {
         });
 
         this._chunkLastBatchAt = Date.now();
-        const winRes = await chrome.runtime
-          .sendMessage({
-            type: 'DLP_CHUNK_ANALYZE_BATCH',
-            cues: plan.windowBatch,
-          })
-          .catch((err) => ({ ok: false, transient: true, error: String(err) }));
+        const winRes = await safeRuntimeSendAsync({
+          type: 'DLP_CHUNK_ANALYZE_BATCH',
+          cues: plan.windowBatch,
+        });
 
-        // Aborted guard: never feed aborted responses into error/delay handler!
-        if (winRes?.aborted || runSeq !== this._chunkRunSeq) {
+        // Aborted or invalidated context guard: never feed stale/invalidated responses into error/delay handler!
+        if (winRes?.aborted || winRes?.contextInvalidated || runSeq !== this._chunkRunSeq) {
           return;
         }
 

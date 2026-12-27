@@ -8,6 +8,11 @@ import { inferPlatformIdFromEpisodeId } from '../platforms/registry.js';
 export const SCHEMA_VERSION_KEY = 'lp_schema_version';
 export const CURRENT_SCHEMA_VERSION = 2;
 
+export const LEGACY_DISNEY_EXT_ID = 'apkfpbmgeejmlgceglflmekcnmnmkpgg';
+export const LEGACY_DISNEY_MIGRATED_KEY = 'lp_legacy_disney_migrated_v1';
+export const LEGACY_IMPORT_NOTICE_KEY = 'lp_legacy_import_notice_v1';
+export const LEGACY_EXPORT_MESSAGE_TYPE = 'LP_EXPORT_LEGACY_V1';
+
 export const V1_KEYS = Object.freeze({
   SETTINGS: 'dlp_settings_v1',
   CHUNK_CACHE: 'dlp_chunk_cache_v1',
@@ -291,4 +296,393 @@ export function ensureStorageMigrated(storageArea = null) {
   });
   _inFlightMigrations.set(area, task);
   return task;
+}
+
+function namespaceDisneyEpisodeId(rawKey) {
+  const trimmed = String(rawKey || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.includes(':')) {
+    const colonIdx = trimmed.indexOf(':');
+    const prefix = trimmed.slice(0, colonIdx).toLowerCase();
+    const rest = trimmed.slice(colonIdx + 1).trim();
+    if (prefix && rest) return `${prefix}:${rest}`;
+  }
+  const match = trimmed.match(PLAYBACK_ID_RE);
+  const epId = match && match[1] ? match[1].trim() : trimmed;
+  return epId ? `disney:${epId}` : '';
+}
+
+function mergeLegacyDisneySettings(v1Settings, existingV2Settings) {
+  if (!v1Settings || typeof v1Settings !== 'object') return null;
+  const converted = convertV1SettingsToV2(v1Settings);
+  if (!converted) return null;
+
+  const disneyBucket = converted.platforms?.disney;
+  if (!existingV2Settings || typeof existingV2Settings !== 'object') {
+    return {
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      shared: converted.shared,
+      platforms: disneyBucket ? { disney: disneyBucket } : {},
+    };
+  }
+
+  // Non-destructive merge when the user already started using Lingsody:
+  // preserve existing Lingsody choices; only seed missing Disney+ bucket and empty API keys.
+  const existingShared =
+    existingV2Settings.shared && typeof existingV2Settings.shared === 'object'
+      ? existingV2Settings.shared
+      : {};
+  const existingPlatforms =
+    existingV2Settings.platforms && typeof existingV2Settings.platforms === 'object'
+      ? existingV2Settings.platforms
+      : {};
+
+  let changed = false;
+  const nextShared = { ...existingShared };
+  const nextPlatforms = { ...existingPlatforms };
+
+  if (!nextPlatforms.disney && disneyBucket) {
+    nextPlatforms.disney = disneyBucket;
+    changed = true;
+  }
+
+  const legacyAiKey = String(converted.shared?.aiSync?.apiKey || '').trim();
+  const existingAiKey = String(existingShared.aiSync?.apiKey || '').trim();
+  if (legacyAiKey && !existingAiKey) {
+    nextShared.aiSync = {
+      ...(existingShared.aiSync && typeof existingShared.aiSync === 'object'
+        ? existingShared.aiSync
+        : {}),
+      apiKey: legacyAiKey,
+    };
+    changed = true;
+  }
+
+  const legacyChunkKey = String(converted.shared?.chunkApi?.apiKey || '').trim();
+  const existingChunkKey = String(existingShared.chunkApi?.apiKey || '').trim();
+  if (legacyChunkKey && !existingChunkKey) {
+    nextShared.chunkApi = {
+      ...(existingShared.chunkApi && typeof existingShared.chunkApi === 'object'
+        ? existingShared.chunkApi
+        : {}),
+      apiKey: legacyChunkKey,
+    };
+    changed = true;
+  }
+
+  if (!changed) return null;
+  return {
+    ...existingV2Settings,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    shared: nextShared,
+    platforms: nextPlatforms,
+  };
+}
+
+function mergeLegacyDisneyBookmarks(v1Bookmarks, existingV2) {
+  if (!v1Bookmarks || typeof v1Bookmarks !== 'object') {
+    return { merged: null, addedEpisodes: 0 };
+  }
+  const out = existingV2 && typeof existingV2 === 'object' ? { ...existingV2 } : {};
+  let addedEpisodes = 0;
+
+  for (const [rawKey, entry] of Object.entries(v1Bookmarks)) {
+    if (!rawKey || !entry || typeof entry !== 'object') continue;
+    const nsKey = namespaceDisneyEpisodeId(rawKey);
+    if (!nsKey) continue;
+    const incomingKeys = Array.isArray(entry.keys)
+      ? entry.keys.map((k) => String(k || '').trim()).filter(Boolean)
+      : [];
+    if (incomingKeys.length === 0) continue;
+    const incomingUpdatedAt = Number.isFinite(Number(entry.updatedAt))
+      ? Number(entry.updatedAt)
+      : Date.now();
+
+    const prev = out[nsKey];
+    if (prev && Array.isArray(prev.keys)) {
+      const mergedSet = new Set(prev.keys.map((k) => String(k || '').trim()).filter(Boolean));
+      const beforeSize = mergedSet.size;
+      for (const k of incomingKeys) mergedSet.add(k);
+      if (mergedSet.size > beforeSize) {
+        out[nsKey] = {
+          ...prev,
+          keys: Array.from(mergedSet),
+          updatedAt: Math.max(Number(prev.updatedAt || 0), incomingUpdatedAt),
+        };
+        addedEpisodes += 1;
+      }
+    } else {
+      out[nsKey] = {
+        keys: Array.from(new Set(incomingKeys)),
+        updatedAt: incomingUpdatedAt,
+      };
+      addedEpisodes += 1;
+    }
+  }
+
+  return { merged: addedEpisodes > 0 ? out : null, addedEpisodes };
+}
+
+function mergeLegacyDisneyAiSync(v1Map, existingV2) {
+  if (!v1Map || typeof v1Map !== 'object') {
+    return { merged: null, addedEpisodes: 0 };
+  }
+  const out = existingV2 && typeof existingV2 === 'object' ? { ...existingV2 } : {};
+  let addedEpisodes = 0;
+
+  for (const [rawKey, val] of Object.entries(v1Map)) {
+    if (!rawKey || !val || typeof val !== 'object') continue;
+    const nsKey = namespaceDisneyEpisodeId(rawKey);
+    if (!nsKey || Object.prototype.hasOwnProperty.call(out, nsKey)) continue;
+    out[nsKey] = val;
+    addedEpisodes += 1;
+  }
+
+  return { merged: addedEpisodes > 0 ? out : null, addedEpisodes };
+}
+
+function mergeEpisodeChunkEntry(prev, incoming) {
+  if (!prev || typeof prev !== 'object' || !incoming || typeof incoming !== 'object') {
+    return null;
+  }
+
+  const prevC = prev.c && typeof prev.c === 'object' ? prev.c : {};
+  const nextC = { ...prevC };
+  const prevE = Array.isArray(prev.e)
+    ? prev.e.filter((id) => typeof id === 'string' && id.length > 0)
+    : [];
+  const nextESet = new Set(prevE);
+  const hasPrevCues = Boolean(prev.cues && typeof prev.cues === 'object');
+  const nextCues = hasPrevCues ? { ...prev.cues } : null;
+
+  const hasCue = (cueId) =>
+    Object.prototype.hasOwnProperty.call(nextC, cueId) ||
+    nextESet.has(cueId) ||
+    Boolean(nextCues && Object.prototype.hasOwnProperty.call(nextCues, cueId));
+
+  let addedAny = false;
+
+  if (incoming.c && typeof incoming.c === 'object') {
+    for (const [cueId, tuples] of Object.entries(incoming.c)) {
+      if (!cueId || hasCue(cueId)) continue;
+      nextC[cueId] = tuples;
+      addedAny = true;
+    }
+  }
+
+  if (Array.isArray(incoming.e)) {
+    for (const cueId of incoming.e) {
+      if (typeof cueId !== 'string' || !cueId || hasCue(cueId)) continue;
+      nextESet.add(cueId);
+      addedAny = true;
+    }
+  }
+
+  let mergedCuesObj = nextCues;
+  if (incoming.cues && typeof incoming.cues === 'object') {
+    for (const [cueId, data] of Object.entries(incoming.cues)) {
+      if (!cueId || hasCue(cueId)) continue;
+      if (!mergedCuesObj) mergedCuesObj = {};
+      mergedCuesObj[cueId] = data;
+      addedAny = true;
+    }
+  }
+
+  if (!addedAny) return null;
+
+  const merged = {
+    ...prev,
+    updatedAt: Math.max(Number(prev.updatedAt || 0), Number(incoming.updatedAt || 0)) || Date.now(),
+    c: nextC,
+    e: Array.from(nextESet),
+  };
+  if (mergedCuesObj) {
+    merged.cues = mergedCuesObj;
+  }
+  return merged;
+}
+
+function mergeLegacyDisneyChunkCache(v1Store, existingV2) {
+  if (!v1Store || typeof v1Store !== 'object') {
+    return { merged: null, addedEpisodes: 0 };
+  }
+  const out = existingV2 && typeof existingV2 === 'object' ? { ...existingV2 } : {};
+  let addedEpisodes = 0;
+
+  for (const [rawKey, entry] of Object.entries(v1Store)) {
+    if (!rawKey || !entry || typeof entry !== 'object') continue;
+    const parts = rawKey.split('|');
+    let nextKey = rawKey;
+    if (parts.length >= 3 && /^v\d+$/i.test(parts[0])) {
+      const nsEp = namespaceDisneyEpisodeId(parts[1]);
+      if (nsEp) {
+        nextKey = `${parts[0]}|${nsEp}|${parts.slice(2).join('|')}`;
+      }
+    }
+    if (!Object.prototype.hasOwnProperty.call(out, nextKey)) {
+      out[nextKey] = entry;
+      addedEpisodes += 1;
+    } else {
+      const mergedEntry = mergeEpisodeChunkEntry(out[nextKey], entry);
+      if (mergedEntry) {
+        out[nextKey] = mergedEntry;
+        addedEpisodes += 1;
+      }
+    }
+  }
+
+  return { merged: addedEpisodes > 0 ? out : null, addedEpisodes };
+}
+
+/**
+ * Extracts the raw `dlp_*_v1` storage map from a cross-extension export response.
+ * Supports `Language Player for Disney+ v1.3.8` (`{ ok: true, version: 1, data: {...} }`)
+ * as well as `{ ok: true, payload: {...} }`.
+ */
+export function extractLegacyExportPayload(response) {
+  if (!response || typeof response !== 'object' || response.ok !== true) return null;
+  if (response.data && typeof response.data === 'object' && !Array.isArray(response.data)) {
+    return response.data;
+  }
+  if (
+    response.payload &&
+    typeof response.payload === 'object' &&
+    !Array.isArray(response.payload)
+  ) {
+    return response.payload;
+  }
+  return null;
+}
+
+/**
+ * Pure non-destructive merge of a cross-extension export payload from legacy
+ * `Language Player for Disney+` (`dlp_*_v1`) into Lingsody's `lp_*_v2` snapshot.
+ */
+export function mergeLegacyDisneyPayloadIntoV2(payload, existingSnapshot = {}) {
+  const src = payload && typeof payload === 'object' ? payload : {};
+  const snap = existingSnapshot && typeof existingSnapshot === 'object' ? existingSnapshot : {};
+  const writes = {};
+  const importedKeys = [];
+  const counts = {
+    settings: false,
+    bookmarks: 0,
+    aiSync: 0,
+    chunkEpisodes: 0,
+  };
+
+  const mergedSettings = mergeLegacyDisneySettings(
+    src[V1_KEYS.SETTINGS],
+    snap[V2_KEYS.SETTINGS]
+  );
+  if (mergedSettings) {
+    writes[V2_KEYS.SETTINGS] = mergedSettings;
+    importedKeys.push(V2_KEYS.SETTINGS);
+    counts.settings = true;
+  }
+
+  const { merged: mergedBookmarks, addedEpisodes: bkCount } = mergeLegacyDisneyBookmarks(
+    src[V1_KEYS.BOOKMARKS],
+    snap[V2_KEYS.BOOKMARKS]
+  );
+  if (mergedBookmarks) {
+    writes[V2_KEYS.BOOKMARKS] = mergedBookmarks;
+    importedKeys.push(V2_KEYS.BOOKMARKS);
+    counts.bookmarks = bkCount;
+  }
+
+  const { merged: mergedAiSync, addedEpisodes: aiCount } = mergeLegacyDisneyAiSync(
+    src[V1_KEYS.AI_SYNC_CACHE],
+    snap[V2_KEYS.AI_SYNC_CACHE]
+  );
+  if (mergedAiSync) {
+    writes[V2_KEYS.AI_SYNC_CACHE] = mergedAiSync;
+    importedKeys.push(V2_KEYS.AI_SYNC_CACHE);
+    counts.aiSync = aiCount;
+  }
+
+  const { merged: mergedChunks, addedEpisodes: chunkCount } = mergeLegacyDisneyChunkCache(
+    src[V1_KEYS.CHUNK_CACHE],
+    snap[V2_KEYS.CHUNK_CACHE]
+  );
+  if (mergedChunks) {
+    writes[V2_KEYS.CHUNK_CACHE] = mergedChunks;
+    importedKeys.push(V2_KEYS.CHUNK_CACHE);
+    counts.chunkEpisodes = chunkCount;
+  }
+
+  const hadData = importedKeys.length > 0;
+  return { writes, importedKeys, counts, hadData };
+}
+
+/**
+ * Persists a validated export payload from legacy `Language Player for Disney+`
+ * into Lingsody's `lp_*_v2` storage once (non-destructive merge).
+ * Commits `lp_legacy_disney_migrated_v1` ONLY after v2 writes succeed.
+ */
+export async function importLegacyDisneyPayload(payload, storageArea = null, options = {}) {
+  const area = resolveDefaultStorageArea(storageArea);
+  const emptyCounts = { settings: false, bookmarks: 0, aiSync: 0, chunkEpisodes: 0 };
+  if (!area || typeof area.get !== 'function' || typeof area.set !== 'function') {
+    return {
+      imported: false,
+      alreadyImported: false,
+      hadData: false,
+      importedKeys: [],
+      counts: emptyCounts,
+    };
+  }
+
+  await ensureStorageMigrated(area).catch(() => {});
+
+  const snapshot = await area.get([
+    LEGACY_DISNEY_MIGRATED_KEY,
+    V2_KEYS.SETTINGS,
+    V2_KEYS.BOOKMARKS,
+    V2_KEYS.AI_SYNC_CACHE,
+    V2_KEYS.CHUNK_CACHE,
+  ]);
+
+  if (snapshot?.[LEGACY_DISNEY_MIGRATED_KEY] && !options.force) {
+    return {
+      imported: false,
+      alreadyImported: true,
+      hadData: false,
+      importedKeys: [],
+      counts: emptyCounts,
+    };
+  }
+
+  const { writes, importedKeys, counts, hadData } = mergeLegacyDisneyPayloadIntoV2(
+    payload,
+    snapshot
+  );
+
+  if (hadData) {
+    await area.set(writes);
+  }
+
+  const now = Date.now();
+  const metaWrites = {
+    [LEGACY_DISNEY_MIGRATED_KEY]: {
+      importedAt: now,
+      hadData,
+      importedKeys,
+      counts,
+    },
+  };
+  if (hadData) {
+    metaWrites[LEGACY_IMPORT_NOTICE_KEY] = {
+      importedAt: now,
+      counts,
+    };
+  }
+  await area.set(metaWrites);
+
+  return {
+    imported: hadData,
+    alreadyImported: false,
+    hadData,
+    importedKeys,
+    counts,
+  };
 }

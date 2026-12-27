@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — Lingsody
 
-> Last Updated: 2026-12-27 (`v1.3.9`, Unified Disney+ & Netflix Release)
+> Last Updated: 2026-12-27 (`v1.4.0`, Unified Disney+ & Netflix Release)
 
 ## Store Listing
 
@@ -17,9 +17,9 @@
 Turn Disney+ and Netflix into a language-learning and shadowing player with dual subtitles, English AI Chunk hover lookup, spoken rhythm visualization, a synced Side Panel transcript, bookmarks, and optional AI auto-sync.
 
 What's New:
+- v1.4.0: Automatic one-shot migration of saved settings, bookmarks, AI sync offsets, and chunk cache from legacy Language Player for Disney+ (`v1.3.8+`) with non-destructive cue-level merging; hardened chunk batch messaging against extension reload/update context errors.
 - v1.3.9: Per-platform ON/OFF isolation for Disney+ and Netflix (tab-scoped toolbar icon & toggles; clicks/shortcuts ignored on non-OTT tabs).
-- v1.3.8: Finalized Chrome Web Store release package and store graphics.
-- v1.3.7: Unified Disney+ & Netflix launch with dynamic platform theming, Side Panel auto-blur, per-episode AI Sync default OFF, and pinned `Aa` text size slider.
+- v1.3.8: Initial Chrome Web Store release package and store graphics.
 
 Key Features:
 - Dual Subtitles (Disney+ & Netflix): Combine any two subtitle languages with customizable size, color, weight, shadow, background, and drag-to-position. Per-platform ON/OFF and learning settings stay isolated across tabs.
@@ -43,9 +43,9 @@ Guide & Privacy:
 Disney+와 Netflix를 이중 자막, AI 영어 청크 호버 사전, 영어 리듬 시각화, 실시간 사이드 패널 대본, 북마크 쉐도잉, 선택형 AI 자동 싱크를 갖춘 언어 학습 플레이어로 바꿔 주는 확장 프로그램입니다.
 
 최근 업데이트:
+- v1.4.0: 기존 Language Player for Disney+ (`v1.3.8+`) 설정·북마크·AI 싱크·청크 캐시 자동 1회 이관(동일 에피소드 큐 단위 비파괴 병합 지원) 및 확장 재로드 시 청크 메시지 예외 방지 보강.
 - v1.3.9: Disney+와 Netflix 개별 ON/OFF 지원(탭별 툴바 아이콘·상태 분리, 일반 웹 탭 클릭·단축키 무시).
 - v1.3.8: Chrome Web Store 출시 패키지 및 스토어 홍보 이미지 완성.
-- v1.3.7: Disney+·Netflix 통합 출시(플랫폼별 자동 테마, 사이드 패널 포커스 자동 해제, 다음 에피소드 AI 싱크 기본 OFF, `Aa` 슬라이더 고정).
 
 주요 기능:
 - Disney+ & Netflix 통합 이중 자막: 원하는 두 언어 자막을 동시 표시하고 스타일·위치를 자유롭게 조절합니다. 플랫폼별 ON/OFF와 학습 설정은 서로 간섭 없이 독립 유지됩니다.
@@ -87,7 +87,7 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 
 ## Permissions Justification
 
-> **Status Guide (`v1.3.9`)**: Unified Lingsody Chrome Web Store submission covering Disney+ and Netflix.
+> **Status Guide (`v1.4.0`)**: Unified Lingsody Chrome Web Store submission covering Disney+ and Netflix. No new permissions or host permissions added in `v1.4.0`.
 
 | Permission                                    | Type             | Status             | Justification (Copy directly into CWS Privacy tab)                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | :-------------------------------------------- | :--------------- | :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -155,7 +155,8 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 
 | Version | Date | Changes | Status |
 | :--- | :--- | :--- | :--- |
-| 1.3.9 | 2026-12-27 | Per-platform ON/OFF (`enabled`) isolation in `lp_settings_v2.platforms[platformId]` with seamless `shared.enabled` legacy fallback; tab-scoped toolbar icon/badge/tooltip (per-platform toggle on OTT tabs, ignored with idle icon on non-OTT tabs); platform-scoped Side Panel header switch tooltip; simplified CWS listing copy; 390/390 EN/KO i18n keys and 122/122 unit tests passing. | Ready for Upload |
+| 1.4.0 | 2026-12-27 | Automatic one-shot cross-extension migration (`LP_EXPORT_LEGACY_V1` → `{ ok, version, data }`) from legacy `Language Player for Disney+` (`apkfpbmgeejmlgceglflmekcnmnmkpgg` `v1.3.8+`) into `lp_*_v2` (`disney:*` namespace) with non-destructive union bookmark merge, cue-level episode chunk cache merge, write-failure retry safety, and dismissible Side Panel confirmation banner; hardened `DLP_CHUNK_ANALYZE_BATCH` `sendMessage` calls with `safeRuntimeSendAsync` against synchronous `Extension context invalidated.` errors; 392/392 EN/KO i18n keys and 125/125 unit tests passing. | Ready for Upload |
+| 1.3.9 | 2026-12-27 | Per-platform ON/OFF (`enabled`) isolation in `lp_settings_v2.platforms[platformId]` with seamless `shared.enabled` legacy fallback; tab-scoped toolbar icon/badge/tooltip (per-platform toggle on OTT tabs, ignored with idle icon on non-OTT tabs); platform-scoped Side Panel header switch tooltip; simplified CWS listing copy; 390/390 EN/KO i18n keys and 122/122 unit tests passing. | Superseded by 1.4.0 |
 | 1.3.8 | 2026-12-26 | Initial Published Chrome Web Store release (`dist/lingsody-unified-v1.3.8.zip`) + completed 24-bit RGB CWS store graphics (`store-assets/cws-01..05.png` 1280×800 + `cws-small-promo-440x280.png` 440×280) and synchronized GitHub Pages / listing metadata. | Published |
 | 1.3.7 | 2026-12-26 | Initial unified Chrome Web Store release of **Lingsody** combining Disney+ and Netflix under a single platform-isolated MV3 architecture: unified `lp_*_v2` storage with per-platform learning state isolation (`aiSync`, `chunkEnabled`, `chunkFilter`, `rhythm`) and fair-share 7.5MB/200ep chunk cache; dynamic per-platform theming (Disney+ Mint/Teal & Netflix Red); Side Panel pointer auto-blur (`focus-guard.js`) and `Space`/modifier forwarding; per-episode AI Auto-Sync auto-OFF reset on next episode/non-playback route; `[Subtitles]` toolbar pinning `Aa` text size slider beside Search with dynamic AI Sync button to its left; `playbackRate`-scaled English prosody rhythm visualization; frameless gradient cursive `L` Lingsody icons (active + OFF); 385/385 EN/KO i18n keys and 121/121 unit tests passing. | Superseded by 1.3.8 |
 
@@ -176,16 +177,26 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 
 **Korean Notice:**
 ```text
-📢 통합 후속작 [Lingsody] 출시 안내
-이 확장 프로그램은 Disney+와 Netflix를 함께 지원하는 공식 통합 후속작 'Lingsody — AI Chunk + Dual Subtitles Language Player'로 이전되었습니다.
-👉 Lingsody 설치하기: https://chromewebstore.google.com/detail/kmhgphdkmgkjgcfonjfcgefjhcdjeeig
-※ Lingsody를 설치하신 뒤에는 자막·단축키 중복을 방지하기 위해 기존 'Language Player for Disney+' 확장을 비활성화하거나 삭제해 주세요. 본 항목은 약 4주간의 이전 안내 기간 후 신규 게시가 중단될 예정입니다.
+📢 통합 후속작 [Lingsody] 출시 및 데이터 자동 이관 안내
+이 확장 프로그램은 Disney+와 Netflix를 함께 지원하는 공식 통합 후속작 'Lingsody — AI Chunk + Dual Subtitles Language Player'로 이전됩니다.
+
+⚠️ 기존 설정·북마크·AI 싱크·청크 캐시를 유지하려면 아래 순서로 진행해 주세요:
+1) 기존 'Language Player for Disney+' 확장을 먼저 삭제하지 마세요.
+2) Lingsody 설치: https://chromewebstore.google.com/detail/kmhgphdkmgkjgcfonjfcgefjhcdjeeig
+3) Lingsody를 열면 기존 데이터가 자동 이관됩니다. 이관 완료 안내를 확인한 뒤 기존 확장을 삭제(또는 비활성화)해 주세요.
+
+※ 본 항목은 약 4주간의 이전 안내 기간 후 게시가 중단될 예정입니다.
 ```
 
 **English Notice:**
 ```text
 📢 Moved to Our Unified Successor: Lingsody (Disney+ & Netflix)
-This extension has been succeeded by 'Lingsody — AI Chunk + Dual Subtitles Language Player', supporting both Disney+ and Netflix in a single extension with all latest updates.
-👉 Install Lingsody: https://chromewebstore.google.com/detail/kmhgphdkmgkjgcfonjfcgefjhcdjeeig
-* After installing Lingsody, please disable or remove 'Language Player for Disney+' to avoid overlapping subtitles or hotkeys. This legacy listing will be unpublished after a ~4-week migration notice period.
+This extension is moving to 'Lingsody — AI Chunk + Dual Subtitles Language Player', supporting both Disney+ and Netflix in one extension.
+
+⚠️ To keep your saved settings, bookmarks, AI sync, and chunk cache, please follow this exact order:
+1) Do NOT uninstall 'Language Player for Disney+' yet.
+2) Install Lingsody: https://chromewebstore.google.com/detail/kmhgphdkmgkjgcfonjfcgefjhcdjeeig
+3) Open Lingsody so your existing data transfers automatically. Once you see the transfer confirmation, remove or disable this old extension.
+
+* This legacy listing will be unpublished after a ~4-week migration notice period.
 ```

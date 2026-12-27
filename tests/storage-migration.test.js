@@ -31,10 +31,15 @@ import {
 } from '../src/storage/chunk-cache.js';
 import {
   CURRENT_SCHEMA_VERSION,
+  LEGACY_DISNEY_EXT_ID,
+  LEGACY_DISNEY_MIGRATED_KEY,
+  LEGACY_IMPORT_NOTICE_KEY,
   SCHEMA_VERSION_KEY,
   V1_KEYS,
   V2_KEYS,
   ensureStorageMigrated,
+  extractLegacyExportPayload,
+  importLegacyDisneyPayload,
   migrateV1ToV2,
 } from '../src/storage/migrate.js';
 
@@ -385,4 +390,182 @@ test('ensureStorageMigrated deduplicates concurrent startup calls and does not c
   assert.strictEqual(r1, r2);
   assert.equal(area.store[SCHEMA_VERSION_KEY], 2);
   assert.ok(area.store[V2_KEYS.BOOKMARKS]['netflix:81234567']);
+});
+
+test('importLegacyDisneyPayload migrates legacy Language Player for Disney+ payload into disney:* v2 without touching netflix', async () => {
+  assert.equal(LEGACY_DISNEY_EXT_ID, 'apkfpbmgeejmlgceglflmekcnmnmkpgg');
+  const uuid = 'a1b2c3d4-1111-4222-8333-444455556666';
+  const legacyPayload = {
+    [V1_KEYS.SETTINGS]: {
+      enabled: true,
+      chunkEnabled: true,
+      primary: { language: 'en', hidden: false, verticalPos: 11, scale: 1.15, color: '#ffffff' },
+      secondary: { language: 'ko', hidden: false, verticalPos: 23, scale: 0.85, color: '#cccccc' },
+      aiSync: { enabled: false, apiKey: 'AIza-legacy-sync', model: 'gemini-3.5-transcribe' },
+      chunkApi: { apiKey: 'AIza-legacy-chunk', model: 'gemini-3.5-flash-lite' },
+      rhythm: { enabled: true, mode: 'always' },
+    },
+    [V1_KEYS.BOOKMARKS]: {
+      [uuid]: { keys: ['bk-1', 'bk-2'], updatedAt: 500 },
+    },
+    [V1_KEYS.AI_SYNC_CACHE]: {
+      [uuid]: { startOffset: 0.25, endOffset: 0.25, matchedCount: 5, updatedAt: 500 },
+    },
+    [V1_KEYS.CHUNK_CACHE]: {
+      [`v4|${uuid}|en`]: { updatedAt: 500, c: { c1: [['take off', '', 'remove']] }, e: [] },
+    },
+  };
+
+  const area = createMemoryStorageArea();
+  const res = await importLegacyDisneyPayload(legacyPayload, area);
+
+  assert.equal(res.imported, true);
+  assert.equal(res.alreadyImported, false);
+  assert.equal(res.hadData, true);
+  assert.equal(res.counts.settings, true);
+  assert.equal(res.counts.bookmarks, 1);
+  assert.equal(res.counts.aiSync, 1);
+  assert.equal(res.counts.chunkEpisodes, 1);
+
+  // Settings seeded for shared + disney only (netflix untouched)
+  assert.equal(area.store[V2_KEYS.SETTINGS].shared.aiSync.apiKey, 'AIza-legacy-sync');
+  assert.equal(area.store[V2_KEYS.SETTINGS].shared.chunkApi.apiKey, 'AIza-legacy-chunk');
+  assert.equal(area.store[V2_KEYS.SETTINGS].platforms.disney.chunkEnabled, true);
+  assert.equal(area.store[V2_KEYS.SETTINGS].platforms.disney.primary.verticalPos, 11);
+  assert.equal(area.store[V2_KEYS.SETTINGS].platforms.netflix, undefined);
+
+  // Episode data namespaced under disney:<uuid>
+  assert.deepEqual(area.store[V2_KEYS.BOOKMARKS][`disney:${uuid}`].keys, ['bk-1', 'bk-2']);
+  assert.equal(area.store[V2_KEYS.AI_SYNC_CACHE][`disney:${uuid}`].startOffset, 0.25);
+  assert.ok(area.store[V2_KEYS.CHUNK_CACHE][`v4|disney:${uuid}|en`]);
+  assert.ok(area.store[LEGACY_DISNEY_MIGRATED_KEY]);
+  assert.ok(area.store[LEGACY_IMPORT_NOTICE_KEY]);
+
+  // Second call is idempotent no-op
+  const second = await importLegacyDisneyPayload(legacyPayload, area);
+  assert.equal(second.alreadyImported, true);
+  assert.equal(second.imported, false);
+});
+
+test('importLegacyDisneyPayload performs non-destructive merge when Lingsody already has data and skips flag commit on write failure', async () => {
+  const sharedUuid = 'b1b2b3b4-2222-4333-8444-555566667777';
+  const legacyOnlyUuid = 'c1c2c3c4-3333-4444-8555-666677778888';
+
+  const area = createMemoryStorageArea({
+    [SCHEMA_VERSION_KEY]: 2,
+    [V2_KEYS.SETTINGS]: {
+      schemaVersion: 2,
+      shared: {
+        aiSync: { apiKey: 'AIza-new-sync', model: 'gemini-3.5-transcribe' },
+        chunkApi: { apiKey: '', model: 'gemini-3.5-flash-lite' },
+      },
+      platforms: {
+        disney: { enabled: true, primary: { verticalPos: 16 } },
+        netflix: { enabled: true, primary: { verticalPos: 9 } },
+      },
+    },
+    [V2_KEYS.BOOKMARKS]: {
+      [`disney:${sharedUuid}`]: { keys: ['existing-1'], updatedAt: 900 },
+      'netflix:81000001': { keys: ['nf-1'], updatedAt: 900 },
+    },
+    [V2_KEYS.AI_SYNC_CACHE]: {
+      [`disney:${sharedUuid}`]: { startOffset: 0.9, endOffset: 0.9, updatedAt: 900 },
+    },
+    [V2_KEYS.CHUNK_CACHE]: {
+      [`v4|disney:${sharedUuid}|en`]: { updatedAt: 900, c: { existing: [['keep', '', 'keep']] }, e: [] },
+    },
+  });
+
+  const legacyPayload = {
+    [V1_KEYS.SETTINGS]: {
+      primary: { verticalPos: 5 },
+      aiSync: { apiKey: 'AIza-old-sync' },
+      chunkApi: { apiKey: 'AIza-old-chunk' },
+    },
+    [V1_KEYS.BOOKMARKS]: {
+      [sharedUuid]: { keys: ['existing-1', 'legacy-2'], updatedAt: 400 },
+      [legacyOnlyUuid]: { keys: ['legacy-3'], updatedAt: 400 },
+    },
+    [V1_KEYS.AI_SYNC_CACHE]: {
+      [sharedUuid]: { startOffset: 0.1, endOffset: 0.1, updatedAt: 400 },
+      [legacyOnlyUuid]: { startOffset: -0.3, endOffset: -0.3, updatedAt: 400 },
+    },
+    [V1_KEYS.CHUNK_CACHE]: {
+      [`v4|${sharedUuid}|en`]: {
+        updatedAt: 400,
+        c: {
+          existing: [['legacy-overwrite', '', 'should not overwrite']],
+          legacyExtra: [['worth a shot', '', 'worth trying']],
+        },
+        e: ['legacyEmpty'],
+      },
+      [`v4|${legacyOnlyUuid}|en`]: { updatedAt: 400, c: { c2: [['figure out', '', 'solve']] }, e: [] },
+    },
+  };
+
+  // Write failure must NOT commit LEGACY_DISNEY_MIGRATED_KEY so retry works
+  area.setFailNextV2Write(true);
+  await assert.rejects(() => importLegacyDisneyPayload(legacyPayload, area), /QUOTA_BYTES/);
+  assert.equal(area.store[LEGACY_DISNEY_MIGRATED_KEY], undefined);
+
+  // Retry succeeds with non-destructive merge
+  const res = await importLegacyDisneyPayload(legacyPayload, area);
+  assert.equal(res.imported, true);
+  assert.equal(res.counts.bookmarks, 2);
+  assert.equal(res.counts.aiSync, 1);
+  assert.equal(res.counts.chunkEpisodes, 2);
+
+  // Existing Lingsody settings/keys preserved; empty chunkApi key backfilled
+  assert.equal(area.store[V2_KEYS.SETTINGS].platforms.disney.primary.verticalPos, 16);
+  assert.equal(area.store[V2_KEYS.SETTINGS].platforms.netflix.primary.verticalPos, 9);
+  assert.equal(area.store[V2_KEYS.SETTINGS].shared.aiSync.apiKey, 'AIza-new-sync');
+  assert.equal(area.store[V2_KEYS.SETTINGS].shared.chunkApi.apiKey, 'AIza-old-chunk');
+
+  // Bookmarks merged (union, deduped), Netflix intact
+  assert.deepEqual(area.store[V2_KEYS.BOOKMARKS][`disney:${sharedUuid}`].keys, ['existing-1', 'legacy-2']);
+  assert.deepEqual(area.store[V2_KEYS.BOOKMARKS][`disney:${legacyOnlyUuid}`].keys, ['legacy-3']);
+  assert.deepEqual(area.store[V2_KEYS.BOOKMARKS]['netflix:81000001'].keys, ['nf-1']);
+
+  // Existing AI Sync preserved; shared episode chunk cache merged cue-by-cue without overwriting existing cues
+  assert.equal(area.store[V2_KEYS.AI_SYNC_CACHE][`disney:${sharedUuid}`].startOffset, 0.9);
+  assert.equal(area.store[V2_KEYS.AI_SYNC_CACHE][`disney:${legacyOnlyUuid}`].startOffset, -0.3);
+  assert.deepEqual(
+    area.store[V2_KEYS.CHUNK_CACHE][`v4|disney:${sharedUuid}|en`].c.existing,
+    [['keep', '', 'keep']]
+  );
+  assert.deepEqual(
+    area.store[V2_KEYS.CHUNK_CACHE][`v4|disney:${sharedUuid}|en`].c.legacyExtra,
+    [['worth a shot', '', 'worth trying']]
+  );
+  assert.deepEqual(area.store[V2_KEYS.CHUNK_CACHE][`v4|disney:${sharedUuid}|en`].e, ['legacyEmpty']);
+  assert.ok(area.store[V2_KEYS.CHUNK_CACHE][`v4|disney:${legacyOnlyUuid}|en`].c.c2);
+});
+
+test('extractLegacyExportPayload accepts Language Player for Disney+ v1.3.8 { ok, version, data } envelope and rejects invalid responses', async () => {
+  const uuid = 'd1d2d3d4-4444-4555-8666-777788889999';
+  const v138Envelope = {
+    ok: true,
+    version: 1,
+    data: {
+      [V1_KEYS.BOOKMARKS]: {
+        [uuid]: { keys: ['from-data-envelope'], updatedAt: 700 },
+      },
+    },
+  };
+
+  const extracted = extractLegacyExportPayload(v138Envelope);
+  assert.ok(extracted);
+  assert.deepEqual(extracted[V1_KEYS.BOOKMARKS][uuid].keys, ['from-data-envelope']);
+
+  // Also supports { ok: true, payload: ... } and rejects failures/arrays/null
+  assert.deepEqual(extractLegacyExportPayload({ ok: true, payload: { a: 1 } }), { a: 1 });
+  assert.equal(extractLegacyExportPayload({ ok: false, data: {} }), null);
+  assert.equal(extractLegacyExportPayload({ ok: true, data: [] }), null);
+  assert.equal(extractLegacyExportPayload(null), null);
+
+  // Full import using extracted envelope
+  const area = createMemoryStorageArea();
+  const res = await importLegacyDisneyPayload(extracted, area);
+  assert.equal(res.imported, true);
+  assert.deepEqual(area.store[V2_KEYS.BOOKMARKS][`disney:${uuid}`].keys, ['from-data-envelope']);
 });

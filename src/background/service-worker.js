@@ -6,7 +6,14 @@
 import { computeAiSyncOffsets, selectCandidateCues } from '../core/ai-sync.js';
 import { t } from '../core/i18n.js';
 import { detectPlatform, getAllMatchPatterns, getAllPlatforms } from '../platforms/registry.js';
-import { ensureStorageMigrated } from '../storage/migrate.js';
+import {
+  LEGACY_DISNEY_EXT_ID,
+  LEGACY_DISNEY_MIGRATED_KEY,
+  LEGACY_EXPORT_MESSAGE_TYPE,
+  ensureStorageMigrated,
+  extractLegacyExportPayload,
+  importLegacyDisneyPayload,
+} from '../storage/migrate.js';
 import {
   SETTINGS_STORAGE_KEY,
   isPlatformEnabled,
@@ -49,6 +56,81 @@ const offscreenExactStartTimes = new Map(); // tabId -> Promise<number|null>
 const tabChunkControllers = new Map(); // tabId -> Set<AbortController>
 let aiSyncInFlight = false;
 let contextMenuRegisterChain = Promise.resolve();
+let legacyImportInFlight = null;
+
+function requestLegacyExtensionExport(extensionId = LEGACY_DISNEY_EXT_ID, timeoutMs = 4000) {
+  return new Promise((resolve) => {
+    if (!extensionId || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') {
+      resolve(null);
+      return;
+    }
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    try {
+      chrome.runtime.sendMessage(extensionId, { type: LEGACY_EXPORT_MESSAGE_TYPE }, (resp) => {
+        // Accessing chrome.runtime.lastError suppresses unchecked runtime.lastError warnings
+        const err = chrome.runtime.lastError;
+        if (err) {
+          finish(null);
+          return;
+        }
+        const payload = extractLegacyExportPayload(resp);
+        if (!payload) {
+          finish(null);
+          return;
+        }
+        finish(payload);
+      });
+    } catch {
+      finish(null);
+    }
+  });
+}
+
+async function attemptLegacyDisneyImport({ force = false } = {}) {
+  if (legacyImportInFlight) return legacyImportInFlight;
+
+  const task = (async () => {
+    try {
+      await ensureStorageMigrated().catch(() => {});
+      if (!force) {
+        const stored = await chrome.storage.local.get(LEGACY_DISNEY_MIGRATED_KEY).catch(() => null);
+        if (stored && stored[LEGACY_DISNEY_MIGRATED_KEY]) {
+          return { ok: true, alreadyImported: true, hadData: false };
+        }
+      }
+
+      const payload = await requestLegacyExtensionExport(LEGACY_DISNEY_EXT_ID);
+      if (!payload) {
+        // Legacy extension is not installed or not yet updated to v1.3.8:
+        // do NOT commit LEGACY_DISNEY_MIGRATED_KEY so future startup/panel open can retry cleanly.
+        return { ok: false, reason: 'unavailable', hadData: false };
+      }
+
+      const res = await importLegacyDisneyPayload(payload, null, { force });
+      if (res.hadData) {
+        await syncAllTabsActionBadge();
+      }
+      return { ok: true, ...res };
+    } catch (err) {
+      return {
+        ok: false,
+        error: String(err && err.message ? err.message : err),
+      };
+    } finally {
+      legacyImportInFlight = null;
+    }
+  })();
+
+  legacyImportInFlight = task;
+  return task;
+}
 
 function safeSendResponse(sendResponse, payload) {
   try {
@@ -1101,6 +1183,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === 'DLP_IMPORT_LEGACY_DISNEY') {
+    (async () => {
+      try {
+        const res = await attemptLegacyDisneyImport({ force: Boolean(message.force) });
+        safeSendResponse(sendResponse, res);
+      } catch (err) {
+        safeSendResponse(sendResponse, {
+          ok: false,
+          error: String(err && err.message ? err.message : err),
+        });
+      }
+    })();
+    return true;
+  }
+
   if (message.type === 'DLP_CHUNK_OPEN_SEARCH_TAB') {
     (async () => {
       try {
@@ -1214,6 +1311,7 @@ async function initializeServiceWorker() {
     await registerContextMenus();
     await chrome.storage.session.set({ [AI_JOB_LOCK_KEY]: 'idle' }).catch(() => {});
     await syncAllTabsActionBadge();
+    attemptLegacyDisneyImport().catch(() => {});
   } catch (err) {
     console.error('[Lingsody:sw] Failed to initialize service worker:', err);
   }

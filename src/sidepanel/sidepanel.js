@@ -8,6 +8,10 @@ import { NON_REPEATABLE_ACTIONS, REPEAT_THROTTLE_MS } from '../content/hotkeys.j
 import { extractEpisodeKey } from '../storage/ai-sync-cache.js';
 import { clearAllChunkCache, clearEpisodeChunkCache } from '../storage/chunk-cache.js';
 import {
+  LEGACY_DISNEY_MIGRATED_KEY,
+  LEGACY_IMPORT_NOTICE_KEY,
+} from '../storage/migrate.js';
+import {
   BOOKMARKS_STORAGE_KEY,
   loadEpisodeBookmarks,
   saveEpisodeBookmarks,
@@ -119,6 +123,9 @@ class SidePanelController {
     this._chunkLocalVal = document.getElementById('dlp-chunk-local-val');
     this._chunkStatMode = this._loadChunkStatMode();
     this._hiddenBadge = document.getElementById('dlp-hidden-badge');
+    this._legacyNoticeEl = document.getElementById('dlp-legacy-notice');
+    this._legacyNoticeText = document.getElementById('dlp-legacy-notice-text');
+    this._legacyNoticeClose = document.getElementById('dlp-legacy-notice-close');
     this._tabButtons = Array.from(document.querySelectorAll('.dlp-tab-btn'));
 
     this._hotkeysProxy = {
@@ -273,6 +280,44 @@ class SidePanelController {
     return detected;
   }
 
+  async _initLegacyDisneyImportNotice() {
+    try {
+      const stored = await chrome.storage.local
+        .get([LEGACY_DISNEY_MIGRATED_KEY, LEGACY_IMPORT_NOTICE_KEY])
+        .catch(() => null);
+      if (stored && stored[LEGACY_IMPORT_NOTICE_KEY]) {
+        this._showLegacyImportNotice(stored[LEGACY_IMPORT_NOTICE_KEY]);
+        return;
+      }
+      if (stored && stored[LEGACY_DISNEY_MIGRATED_KEY]) {
+        return;
+      }
+      const resp = await chrome.runtime
+        .sendMessage({ type: 'DLP_IMPORT_LEGACY_DISNEY' })
+        .catch(() => null);
+      if (resp && resp.ok && resp.hadData) {
+        this._showLegacyImportNotice({ counts: resp.counts });
+        await this.settings.load().catch(() => {});
+        this._bookmarksEpisodeKey = '';
+        this._renderAll();
+      }
+    } catch {
+      // Ignore silent legacy probe errors
+    }
+  }
+
+  _showLegacyImportNotice() {
+    if (!this._legacyNoticeEl || !this._legacyNoticeText) return;
+    const disneyPlatform = getPlatformById('disney');
+    const platformName = disneyPlatform?.displayName || 'OTT';
+    this._legacyNoticeText.textContent = t(
+      'legacyImportNoticeText',
+      [platformName],
+      'Imported your previous $PLATFORM$ data (settings, bookmarks, sync & chunks). You can now safely remove the old extension.'
+    );
+    this._legacyNoticeEl.style.display = 'flex';
+  }
+
   _getPlatformDisplayName() {
     return this.activePlatform?.displayName || 'OTT';
   }
@@ -349,6 +394,15 @@ class SidePanelController {
         this._renderChunkStatsBadge(this.settings.get());
       });
     }
+
+    if (this._legacyNoticeClose) {
+      this._legacyNoticeClose.addEventListener('click', () => {
+        if (this._legacyNoticeEl) this._legacyNoticeEl.style.display = 'none';
+        chrome.storage.local.remove(LEGACY_IMPORT_NOTICE_KEY).catch(() => {});
+      });
+    }
+
+    this._initLegacyDisneyImportNotice().catch(() => {});
 
     this._connectLifecyclePort();
 
