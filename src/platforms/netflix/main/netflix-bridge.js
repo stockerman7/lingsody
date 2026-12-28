@@ -433,6 +433,48 @@
     }
   }
 
+  function readActiveAudioTrack(player) {
+    if (!player || typeof player.getAudioTrack !== 'function') return null;
+    try {
+      const track = player.getAudioTrack();
+      if (!track || typeof track !== 'object') return null;
+      const language = String(track.bcp47 || track.language || '').trim().toLowerCase();
+      const label = String(track.displayName || track.name || language).trim();
+      if (!language && !label) return null;
+      return {
+        trackId: String(track.trackId || ''),
+        language,
+        label,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  let lastEmittedAudioSig = '';
+
+  function checkAndEmitAudioTrackChange() {
+    const movieId = extractWatchMovieId(location.pathname);
+    if (!movieId) {
+      lastEmittedAudioSig = '';
+      return;
+    }
+    const session = getActiveSessionInfo();
+    if (!session) return;
+    const audioTrack = readActiveAudioTrack(session.player);
+    if (!audioTrack) return;
+    const sig = `${session.movieId || movieId}|${audioTrack.language}|${audioTrack.label}`;
+    if (sig === lastEmittedAudioSig) return;
+    lastEmittedAudioSig = sig;
+    postToIsolated(SUBTITLE_CHANNEL, {
+      type: 'audio-track',
+      movieId: session.movieId || movieId,
+      audioTrack,
+    });
+  }
+
+  setInterval(checkAndEmitAudioTrackChange, 1500);
+
   // 5. Subtitle message handler (get-tracks, resolve-lazy-url)
   async function handleSubtitleMessage(msg) {
     if (msg.type === 'get-tracks') {
@@ -453,6 +495,10 @@
       }
 
       const tracks = normalizeTrackList(session.player, session.sessionId);
+      const audioTrack = readActiveAudioTrack(session.player);
+      if (audioTrack) {
+        lastEmittedAudioSig = `${session.movieId || targetMovieId}|${audioTrack.language}|${audioTrack.label}`;
+      }
       postToIsolated(SUBTITLE_CHANNEL, {
         type: 'tracks-data',
         requestId,
@@ -460,6 +506,7 @@
         sessionId: session.sessionId,
         movieId: session.movieId,
         tracks,
+        audioTrack,
       });
       return;
     }

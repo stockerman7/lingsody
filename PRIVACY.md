@@ -1,6 +1,6 @@
 # Privacy Policy for Lingsody
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-29
 
 **Lingsody** (`Lingsody — AI Chunk + Dual Subtitles Language Player`) is a Chrome extension designed for language learning while watching videos on **Disney+** and **Netflix**. This policy explains what data the extension accesses, how it is stored, and when any data leaves your device.
 
@@ -12,7 +12,7 @@ The extension stores the following data **locally on your device only** (using C
 - **Subtitle bookmarks (`lp_bookmarks_v2`)**: Per-platform, per-episode hashed identifiers of subtitle lines you explicitly star/bookmark (fair per-platform LRU cap).
 - **Cached AI sync offsets (`lp_ai_sync_cache_v2`)**: Per-platform, per-episode subtitle timing offset values (in seconds) computed by the optional AI Auto-Sync feature.
 - **Cached chunk analysis (`lp_chunk_cache_v2`)**: Per-platform, per-episode compact linguistic chunk metadata (phrasal verbs, idioms, spoken expressions, definitions) computed by the optional AI Chunk feature (byte-budgeted fair-share LRU up to 200 episodes / 7.5MB max) to avoid redundant API requests.
-- **Gemini API keys (optional)**: Only if you choose to enter your own Google Gemini API key(s) for AI Auto-Sync and/or AI Chunk Mode.
+- **AI Provider API keys (optional)**: Only if you choose to enter your own API key(s) for AI Auto-Sync (Google Gemini, OpenAI, or Groq) and/or AI Chunk Mode (Google Gemini, OpenAI, Anthropic Claude, or OpenRouter).
 - **Session tab ID (`chrome.storage.session`)**: A temporary browser tab ID used only to reuse a single Google Search tab during the current browser session when search tab reuse is enabled. Cleared automatically when the browser closes.
 
 No personal profile, account credentials, browsing history, analytics, or tracking telemetry are collected by the developer.
@@ -24,12 +24,12 @@ By default, **all core features (dual subtitles, Side Panel transcript, search, 
 Data is transmitted off your device **only when you explicitly use one of the following optional features**:
 
 1. **AI Auto-Sync (Optional, Off by Default)**
-   - When you enter your own Gemini API key and trigger AI Auto-Sync, the extension temporarily captures an 8.5-second audio clip from your active Disney+ or Netflix tab along with nearby subtitle lines and sends them directly from your browser to Google's official Gemini API (`https://generativelanguage.googleapis.com`) to compute subtitle timing alignment.
+   - When you enter your own API key for your chosen speech provider (**Google Gemini** `https://generativelanguage.googleapis.com` by default, or optionally **OpenAI** `https://api.openai.com` or **Groq** `https://api.groq.com` after granting runtime host permission) and trigger AI Auto-Sync, the extension temporarily captures an 8.5-second audio clip from your active Disney+ or Netflix tab along with nearby subtitle lines and sends them directly from your browser to that chosen provider's official API to compute subtitle timing alignment.
    - The audio clip is held only in memory during analysis and is immediately discarded afterward. It is never stored locally or sent to any developer-operated server.
 
 2. **AI Chunk Analysis & `Alt`/`Option` Single-Word Meaning Lookup (Optional, Off by Default)**
-   - When you enable AI Chunk Mode and enter your own Gemini API key in `[API] > AI Chunk`, the extension sends sliding-window subtitle dialogue lines (~60 lines around your playback position) — or a single hovered word with its subtitle sentence when you hold `Alt`/`Option` — directly from your browser to Google's official Gemini API (`https://generativelanguage.googleapis.com`) to extract English idioms, phrasal verbs, and concise English definitions.
-   - Google's handling of Gemini API requests is governed by the [Google Privacy Policy](https://policies.google.com/privacy) and [Gemini API Terms of Service](https://ai.google.dev/gemini-api/terms).
+   - When you enable AI Chunk Mode and enter your own API key in `[API] > AI Chunk` (**Google Gemini** `https://generativelanguage.googleapis.com` by default, or optionally **OpenAI** `https://api.openai.com`, **Anthropic Claude** `https://api.anthropic.com`, or **OpenRouter** `https://openrouter.ai` after granting runtime host permission), the extension sends sliding-window subtitle dialogue lines (~60 lines around your playback position) — or a single hovered word with its subtitle sentence when you hold `Alt`/`Option` — directly from your browser to your selected provider's official API to extract English idioms, phrasal verbs, and concise English definitions.
+   - Each provider's handling of API requests is governed by that provider's respective privacy policy and API terms (e.g., [Google Privacy Policy](https://policies.google.com/privacy) & [Gemini API Terms](https://ai.google.dev/gemini-api/terms), OpenAI, Anthropic, OpenRouter, or Groq API terms).
 
 3. **Subtitle Track Retrieval on Supported Streaming Sites**
    - On Disney+ (`https://*.disneyplus.com/*`) and Netflix (`https://www.netflix.com/*`, `https://*.nflxvideo.net/*`), the extension reads subtitle track files already authorized for your active playback session in your browser solely to render dual custom subtitles and the Side Panel transcript locally. Subtitle content is never sent to any developer server.
@@ -44,7 +44,7 @@ Data is transmitted off your device **only when you explicitly use one of the fo
 
 ## 4. Data Retention & User Controls
 
-- Local settings, bookmarks, cached sync offsets, cached chunk analysis, and your optional Gemini API keys remain on your device until you clear them or uninstall the extension.
+- Local settings, bookmarks, cached sync offsets, cached chunk analysis, and your optional AI API keys remain on your device until you clear them or uninstall the extension.
 - You can clear bookmarks per episode (`Alt/Option + Click` on the star filter button), re-analyze the current episode or clear all cached chunk analysis (`Re-analyze Chunks` / `Reset All Cache` in `[API] > AI Chunk`), remove your saved API key(s) from the `[API]` tab, or uninstall the extension at any time to permanently delete all locally stored data.
 
 ## 5. Disclaimer
@@ -63,14 +63,14 @@ For privacy questions or support, please contact: **stockerman7@gmail.com** or o
 
 # 개인정보처리방침 (한국어 요약)
 
-**최종 수정일:** 2026-12-26
+**최종 수정일:** 2026-12-29
 
-- **로컬 저장 전용**: 자막 스타일·플랫폼별 학습 설정(`lp_settings_v2`), 단축키 설정, 에피소드별 북마크(`lp_bookmarks_v2`), AI 싱크 보정값(`lp_ai_sync_cache_v2`), 에피소드별 컴팩트 청크 분석 캐시(`lp_chunk_cache_v2`, 7.5MB 바이트 예산 공정 할당 LRU, 최대 200편), 그리고 사용자가 선택적으로 입력한 Gemini API 키는 오직 사용자의 브라우저 로컬 저장소(`chrome.storage.local`)에만 보관됩니다.
+- **로컬 저장 전용**: 자막 스타일·플랫폼별 학습 설정(`lp_settings_v2`), 단축키 설정, 에피소드별 북마크(`lp_bookmarks_v2`), AI 싱크 보정값(`lp_ai_sync_cache_v2`), 에피소드별 컴팩트 청크 분석 캐시(`lp_chunk_cache_v2`, 7.5MB 바이트 예산 공정 할당 LRU, 최대 200편), 그리고 사용자가 선택적으로 입력한 AI API 키(Google Gemini, OpenAI, Anthropic Claude, OpenRouter, Groq)는 오직 사용자의 브라우저 로컬 저장소(`chrome.storage.local`)에만 보관됩니다.
 - **개발자 서버 미운영**: 개발자는 어떠한 개인정보·시청 기록·분석 로그도 수집하거나 별도 서버로 전송하지 않습니다.
-- **자막 트랙 읽기**: Disney+(`*.disneyplus.com`) 및 Netflix(`www.netflix.com`, 자막 CDN `*.nflxvideo.net`)에서 현재 시청 세션의 자막 트랙을 브라우저 내부로만 읽어 이중 자막과 사이드 패널 대본을 렌더링합니다.
+- **자막 트랙 읽기**: Disney+(`*.disneyplus.com`) 및 Netflix(`www.netflix.com`, 자막 CDN `*.nflxvideo.net`)에서 현재 시청 세션의 자막·오디오 트랙 메타데이터를 브라우저 내부로만 읽어 이중 자막과 사이드 패널 대본을 렌더링합니다.
 - **선택 기능 사용 시 외부 전송**:
-  - **AI 자동 싱크(기본 OFF)**: 사용자가 본인의 Gemini API 키를 등록하고 실행한 경우에만 현재 탭의 8.5초 음성 샘플과 인근 자막 텍스트가 Google 공식 Gemini API(`generativelanguage.googleapis.com`)로 직접 전송되며, 분석 직후 메모리에서 즉시 폐기됩니다.
-  - **AI 청크 분석 및 `Alt`/`Option` 단어 뜻 조회(기본 OFF)**: 사용자가 AI 청크 모드를 켜고 본인의 Gemini API 키를 등록한 경우에만 현재 재생 구간 인근 대사(약 60줄) 또는 `Alt`/`Option`으로 조회한 단어와 해당 문장이 Google 공식 Gemini API로 직접 전송됩니다.
+  - **AI 자동 싱크(기본 OFF)**: 사용자가 선택한 음성 AI 제공자(기본 Google Gemini `generativelanguage.googleapis.com`, 선택 시 권한 허용 후 OpenAI `api.openai.com` 또는 Groq `api.groq.com`)에 본인의 API 키를 등록하고 실행한 경우에만 현재 탭의 8.5초 음성 샘플과 인근 자막 텍스트가 해당 공식 API로 직접 전송되며, 분석 직후 메모리에서 즉시 폐기됩니다.
+  - **AI 청크 분석 및 `Alt`/`Option` 단어 뜻 조회(기본 OFF)**: 사용자가 AI 청크 모드를 켜고 선택한 제공자(기본 Google Gemini, 선택 시 권한 허용 후 OpenAI, Anthropic Claude `api.anthropic.com`, 또는 OpenRouter `openrouter.ai`)에 본인의 API 키를 등록한 경우에만 현재 재생 구간 인근 대사(약 60줄) 또는 `Alt`/`Option`으로 조회한 단어와 해당 문장이 해당 공식 API로 직접 전송됩니다.
   - **Google 검색 열기**: 사용자가 팝업 내 `? means`/이미지 검색 아이콘을 클릭하거나 우클릭 이미지 검색 메뉴를 선택한 경우에만 Google 검색 탭이 열립니다.
 - **데이터 삭제**: 북마크 전체 삭제(`Option/Alt + 클릭`), `[API] > AI 청크` 탭의 `다시 청크 분석` 또는 `전체 캐시 초기화`, `[API]` 탭에서 키 삭제, 또는 확장 프로그램 제거 시 로컬 데이터가 즉시 삭제됩니다.
 - **면책 고지**: Lingsody는 Disney+ 및 Netflix와 제휴·승인 관계가 없는 독립 비공식 도구입니다.

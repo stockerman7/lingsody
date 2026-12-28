@@ -15,6 +15,7 @@
   const TARGET_CT_RE = /(?:mpegurl|text\/vtt|application\/x-subrip)/i;
   const SRT_TIMECODE_RE = /\d{1,2}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{1,2}:\d{2}:\d{2}[,.]\d{3}/;
   const SUBTITLE_MEDIA_RE = /^#EXT-X-MEDIA:.*TYPE=SUBTITLES/i;
+  const AUDIO_MEDIA_RE = /^#EXT-X-MEDIA:.*TYPE=AUDIO/i;
 
   const origFetch = window.fetch.bind(window);
   const origXhrOpen = XMLHttpRequest.prototype.open;
@@ -27,6 +28,8 @@
 
   const known = new Set();
   const knownSubtitlePlaylists = new Set();
+  const knownAudioPlaylists = new Map(); // absUrl -> { language, label, isDefault }
+  let activeAudioTrack = null; // { language, label, source }
   const cache = {
     masters: new Map(),
     playlists: new Map(),
@@ -34,6 +37,45 @@
   };
   // Preserves recent playback-route subtitle caches across Disney+ Mini-Player (PiP) round-trips
   const savedRouteSnapshots = new Map();
+
+  function parseHlsAttr(line, attrName) {
+    const quoted = line.match(new RegExp(`${attrName}="([^"]*)"`, 'i'));
+    if (quoted && quoted[1] !== undefined) return quoted[1].trim();
+    const bare = line.match(new RegExp(`${attrName}=([^,\\s]+)`, 'i'));
+    return bare && bare[1] ? bare[1].trim() : '';
+  }
+
+  function emitAudioTrackIfChanged(track, source = 'hls-playlist') {
+    if (!track || typeof track !== 'object') return;
+    const language = String(track.language || '').trim().toLowerCase();
+    const label = String(track.label || '').trim();
+    if (!language && !label) return;
+    // Never downgrade a confirmed live playlist request back to a master DEFAULT hint
+    if (source === 'hls-default' && activeAudioTrack && activeAudioTrack.source === 'hls-playlist') {
+      return;
+    }
+    if (
+      activeAudioTrack &&
+      activeAudioTrack.language === language &&
+      activeAudioTrack.label === label &&
+      activeAudioTrack.source === source
+    ) {
+      return;
+    }
+    activeAudioTrack = { language, label, source };
+    postToIsolated({
+      type: 'audio-track',
+      audioTrack: { ...activeAudioTrack },
+    });
+  }
+
+  function checkAudioPlaylistHit(url) {
+    if (!url || knownAudioPlaylists.size === 0) return;
+    const hit = knownAudioPlaylists.get(url);
+    if (hit) {
+      emitAudioTrackIfChanged(hit, 'hls-playlist');
+    }
+  }
 
   function saveRouteSnapshot(pathname) {
     const key = routeCacheKey(pathname);
@@ -44,6 +86,8 @@
     savedRouteSnapshots.set(key, {
       known: new Set(known),
       knownSubtitlePlaylists: new Set(knownSubtitlePlaylists),
+      knownAudioPlaylists: new Map(knownAudioPlaylists),
+      activeAudioTrack: activeAudioTrack ? { ...activeAudioTrack } : null,
       masters: new Map(cache.masters),
       playlists: new Map(cache.playlists),
       segments: new Map(cache.segments),
@@ -65,6 +109,12 @@
 
     for (const u of snap.known) known.add(u);
     for (const u of snap.knownSubtitlePlaylists) knownSubtitlePlaylists.add(u);
+    if (snap.knownAudioPlaylists) {
+      for (const [k, v] of snap.knownAudioPlaylists) knownAudioPlaylists.set(k, v);
+    }
+    if (snap.activeAudioTrack) {
+      activeAudioTrack = { ...snap.activeAudioTrack };
+    }
     for (const [k, v] of snap.masters) cache.masters.set(k, v);
     for (const [k, v] of snap.playlists) cache.playlists.set(k, v);
     for (const [k, v] of snap.segments) cache.segments.set(k, v);
@@ -81,6 +131,13 @@
     }
     for (const record of cache.masters.values()) {
       postToIsolated({ type: 'capture', ...record, replayed: true });
+    }
+    if (activeAudioTrack) {
+      postToIsolated({
+        type: 'audio-track',
+        audioTrack: { ...activeAudioTrack },
+        replayed: true,
+      });
     }
   }
 
@@ -154,6 +211,7 @@
     const outLines = new Array(lines.length);
 
     if (kind === 'master') {
+      let defaultAudio = null;
       for (let i = 0; i < lines.length; i++) {
         let line = lines[i];
         if (SUBTITLE_MEDIA_RE.test(line)) {
@@ -163,8 +221,25 @@
             addKnownUrl(abs, true);
             return `URI="${abs}"`;
           });
+        } else if (AUDIO_MEDIA_RE.test(line)) {
+          const lang = parseHlsAttr(line, 'LANGUAGE').toLowerCase();
+          const label = parseHlsAttr(line, 'NAME') || lang;
+          const isDefault = parseHlsAttr(line, 'DEFAULT').toUpperCase() === 'YES';
+          const uriMatch = line.match(/URI="([^"]+)"/i);
+          if (uriMatch && uriMatch[1]) {
+            const abs = toAbsoluteUrl(uriMatch[1], baseUrl);
+            if (abs && (lang || label)) {
+              knownAudioPlaylists.set(abs, { language: lang, label, isDefault });
+            }
+          }
+          if (isDefault && !defaultAudio && (lang || label)) {
+            defaultAudio = { language: lang, label, isDefault: true };
+          }
         }
         outLines[i] = line;
+      }
+      if (defaultAudio) {
+        emitAudioTrackIfChanged(defaultAudio, 'hls-default');
       }
       return outLines.join('\n');
     }
@@ -234,6 +309,8 @@
     generation += 1;
     known.clear();
     knownSubtitlePlaylists.clear();
+    knownAudioPlaylists.clear();
+    activeAudioTrack = null;
     cache.masters.clear();
     cache.playlists.clear();
     cache.segments.clear();
@@ -353,6 +430,7 @@
           ? input.url
           : '';
     const absReqUrl = toAbsoluteUrl(reqUrl, location.href) || reqUrl;
+    checkAudioPlaylistHit(absReqUrl);
 
     const promise = origFetch(input, init);
     inspectFetchPromise(promise, absReqUrl, startedGen, startedPathname);
@@ -365,6 +443,7 @@
   XMLHttpRequest.prototype.open = function dlpXhrOpen(method, url) {
     resetStateIfRouteChanged();
     const absUrl = toAbsoluteUrl(String(url || ''), location.href) || String(url || '');
+    checkAudioPlaylistHit(absUrl);
     xhrMeta.set(this, {
       url: absUrl,
       startedGen: generation,

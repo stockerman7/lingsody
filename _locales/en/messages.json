@@ -82,7 +82,7 @@
     "message": "AI Sync"
   },
   "hdrAiSyncTitle": {
-    "message": "Gemini AI Auto-Sync On/Off (0.01s precision)"
+    "message": "AI Auto-Sync On/Off (0.01s precision)"
   },
   "hdrAiSyncAria": {
     "message": "Toggle AI Auto-Sync"
@@ -605,7 +605,7 @@
     "message": "Capturing audio sample (8.5s)…"
   },
   "apiAiStatusAnalyzing": {
-    "message": "Analyzing audio with Gemini…"
+    "message": "Analyzing audio with AI…"
   },
   "apiAiStatusError": {
     "message": "Error: $1"
@@ -623,10 +623,11 @@
     "message": "How it works: "
   },
   "apiAiTipHowBody": {
-    "message": "Samples 8.5 seconds of $PLATFORM$ tab audio without interruption and combines Gemini audio analysis with 300–3400Hz voice energy onset detection (10ms) to align subtitle timing.",
+    "message": "Samples 8.5 seconds of $PLATFORM$ tab audio without interruption and combines AI audio analysis with 300–3400Hz voice energy onset detection (10ms) to align subtitle timing.",
     "placeholders": {
       "platform": {
-        "content": "$1"
+        "content": "$1",
+        "example": "Disney+"
       }
     }
   },
@@ -634,7 +635,7 @@
     "message": "Privacy: "
   },
   "apiAiTipSecBody": {
-    "message": "Your API key stays strictly in local browser storage (chrome.storage.local) and is sent only to Google's official Gemini API."
+    "message": "Your API keys stay strictly in local browser storage (chrome.storage.local) and are sent only to the official API of your selected provider."
   },
   "apiChunkOptCardTitle": {
     "message": "Pre-Analysis & Search Tab Options"
@@ -688,7 +689,7 @@
     "message": "Independent & offline fallback: "
   },
   "apiChunkTipFallbackBody": {
-    "message": "The Chunk API key is stored separately from AI Sync. Without a key or when quota is reached, a built-in phrasal verb & idiom dictionary keeps Chunk Mode working."
+    "message": "The Chunk API key is stored separately per provider from AI Sync. Without a key or when quota is reached, a built-in phrasal verb & idiom dictionary keeps Chunk Mode working."
   },
   "apiChunkTipCacheWarnTitle": {
     "message": "Cache reset warning: "
@@ -715,13 +716,13 @@
     "message": "Chunk API key cleared (using built-in dictionary fallback)."
   },
   "apiFeedbackEnterKey": {
-    "message": "Please enter your Gemini API key first."
+    "message": "Please enter your API key first."
   },
   "apiFeedbackEnterChunkKey": {
-    "message": "Please enter your Chunk Gemini API key first."
+    "message": "Please enter your Chunk API key first."
   },
   "apiFeedbackEnterAndSaveKey": {
-    "message": "Please enter and save your Gemini API key first."
+    "message": "Please enter and save your API key first."
   },
   "apiFeedbackTesting": {
     "message": "Checking connection to $1…"
@@ -985,13 +986,13 @@
     "message": "Request was cancelled."
   },
   "errReqTimeout": {
-    "message": "Gemini API request timed out."
+    "message": "AI API request timed out."
   },
   "errNetwork": {
     "message": "Network error: $1"
   },
   "errServerBusy": {
-    "message": "Gemini servers are temporarily busy. Please try again shortly."
+    "message": "AI servers are temporarily busy. Please try again shortly."
   },
   "errChunkKeyUnset": {
     "message": "Chunk API key is not configured."
@@ -1012,7 +1013,7 @@
     "message": "Word context lookup is only available for English subtitles."
   },
   "errWordNeedApiKey": {
-    "message": "Enter your Gemini API key in API > AI Chunk."
+    "message": "Enter your API key in API > AI Chunk."
   },
   "errWordAuthError": {
     "message": "Chunk API key auth error. Check your key in the API tab."
@@ -1039,10 +1040,10 @@
     "message": "Invalid search URL."
   },
   "errAiNeedKeyFirst": {
-    "message": "Please enter and save your Gemini API key in the API tab first."
+    "message": "Please enter and save your API key in the API tab first."
   },
   "errAiNeedKeyToUse": {
-    "message": "Enter and save a Gemini API key first to use AI Auto-Sync."
+    "message": "Enter and save an API key first to use AI Auto-Sync."
   },
   "errAiPausedDuringCapture": {
     "message": "Pause or seek detected during capture. Please retry during playback."
@@ -1265,5 +1266,164 @@
   },
   "rhythmPausedHiddenNote": {
     "message": "Primary subtitle is hidden. Rhythm is paused and resumes when shown."
+  },
+  "apiProviderLabel": {
+    "message": "Provider"
+  },
+  "apiProviderBadgeFree": {
+    "message": "Free Tier"
+  },
+  "apiProviderBadgePaid": {
+    "message": "Paid API"
+  },
+  "apiProviderBadgeGateway": {
+    "message": "Multi-Model"
+  },
+  "apiProviderGeminiSync": {
+    "message": "Google Gemini (Default · Free tier)"
+  },
+  "apiProviderGeminiChunk": {
+    "message": "Google Gemini (Default · Free tier)"
+  },
+  "apiProviderOpenAiSync": {
+    "message": "OpenAI (Whisper)"
+  },
+  "apiProviderOpenAiChunk": {
+    "message": "OpenAI (GPT)"
+  },
+  "apiProviderGroqSync": {
+    "message": "Groq (Whisper Turbo · Free tier)"
+  },
+  "apiProviderAnthropicChunk": {
+    "message": "Anthropic (Claude)"
+  },
+  "apiProviderOpenRouterChunk": {
+    "message": "OpenRouter (All Models · Grok/DeepSeek)"
+  },
+  "apiKeyShortLabel": {
+    "message": "API Key"
+  },
+  "apiGetKeyTitleProvider": {
+    "message": "Get an API key for $1"
+  },
+  "apiUseSyncKeyBtn": {
+    "message": "Use Sync Key"
+  },
+  "apiUseSyncKeyTitle": {
+    "message": "Copy the saved API key from AI Sync"
+  },
+  "apiFeedbackImportedSyncKey": {
+    "message": "Copied $1 key from AI Sync. Click Save to apply."
+  },
+  "apiModelCustomOption": {
+    "message": "Custom model ID…"
+  },
+  "apiModelCustomDesc": {
+    "message": "Enter any supported $1 model ID directly."
+  },
+  "apiFeedbackEnterCustomModel": {
+    "message": "Please enter a custom model ID."
+  },
+  "apiErrPermissionDenied": {
+    "message": "Host permission for $1 was declined. Please allow access to use this provider."
+  },
+  "apiErrPermissionDeniedGeneric": {
+    "message": "Host permission is required for this provider."
+  },
+  "errProviderPermissionMissing": {
+    "message": "Host permission for $1 is required. Click Save or Test Connection in the API tab to grant it."
+  },
+  "errProviderApiGeneric": {
+    "message": "$1 API error ($2)$3"
+  },
+  "modelSyncOpenAiWhisperLabel": {
+    "message": "Whisper-1 (Default · Word-level timestamps)"
+  },
+  "modelSyncOpenAiWhisperDesc": {
+    "message": "OpenAI speech model with exact word timestamps (~0.006 USD/min)"
+  },
+  "modelSyncGroqTurboLabel": {
+    "message": "Whisper Large v3 Turbo (Highly Recommended · Free tier & ultra-fast)"
+  },
+  "modelSyncGroqTurboDesc": {
+    "message": "Ultra-fast (<0.5s) word-level alignment with generous Groq free tier"
+  },
+  "modelSyncGroqV3Label": {
+    "message": "Whisper Large v3 (High precision)"
+  },
+  "modelSyncGroqV3Desc": {
+    "message": "Full multilingual Whisper Large v3 for challenging or noisy dialogue"
+  },
+  "modelChunkOpenAiNanoLabel": {
+    "message": "GPT-4.1 Nano (Default · Fastest & lowest cost)"
+  },
+  "modelChunkOpenAiNanoDesc": {
+    "message": "Ultra-fast, economical model with strict JSON schema reliability"
+  },
+  "modelChunkOpenAiMiniLabel": {
+    "message": "GPT-4.1 Mini (Balanced precision)"
+  },
+  "modelChunkOpenAiMiniDesc": {
+    "message": "Stronger extraction of nuanced idioms, slang & cultural references"
+  },
+  "modelChunkOpenAi4oMiniLabel": {
+    "message": "GPT-4o Mini (Proven budget option)"
+  },
+  "modelChunkOpenAi4oMiniDesc": {
+    "message": "Stable, cost-effective OpenAI model for subtitle chunking"
+  },
+  "modelChunkAnthropicHaikuLabel": {
+    "message": "Claude Haiku 4.5 (Default · Fast & economical)"
+  },
+  "modelChunkAnthropicHaikuDesc": {
+    "message": "Fast Claude model with crisp English idiom & spoken nuance definitions"
+  },
+  "modelChunkAnthropicSonnetLabel": {
+    "message": "Claude Sonnet 4.5 (Top nuance & idioms)"
+  },
+  "modelChunkAnthropicSonnetDesc": {
+    "message": "Highest-quality contextual nuance for complex dialogue and slang"
+  },
+  "modelChunkOrGeminiLabel": {
+    "message": "Gemini 2.5 Flash-Lite (Default · Fast & low cost)"
+  },
+  "modelChunkOrGeminiDesc": {
+    "message": "Economical high-speed chunking via OpenRouter"
+  },
+  "modelChunkOrGptNanoLabel": {
+    "message": "GPT-4.1 Nano (Ultra-fast & strict JSON)"
+  },
+  "modelChunkOrGptNanoDesc": {
+    "message": "Fast OpenAI model routed through your OpenRouter balance"
+  },
+  "modelChunkOrDeepSeekLabel": {
+    "message": "DeepSeek V3 (High value & quality)"
+  },
+  "modelChunkOrDeepSeekDesc": {
+    "message": "Strong linguistic understanding at very low token cost"
+  },
+  "modelChunkOrGrokLabel": {
+    "message": "xAI Grok 3 Mini (Fast colloquial English)"
+  },
+  "modelChunkOrGrokDesc": {
+    "message": "Great for modern slang, humor, and pop-culture references"
+  },
+  "modelChunkOrClaudeLabel": {
+    "message": "Claude Haiku 4.5 (Strong English nuance)"
+  },
+  "modelChunkOrClaudeDesc": {
+    "message": "Natural English definitions via OpenRouter"
+  },
+  "apiAiTipCustomModelTitle": {
+    "message": "Custom model ID: "
+  },
+  "apiAiTipCustomModelBody": {
+    "message": "Supports audio/speech-to-text (STT) model IDs only (e.g. whisper-large-v3-turbo, whisper-1). Text-only models (such as llama-* or gpt-oss-*) cannot align audio—use Custom model ID only for newly released speech models."
+  },
+  "apiChunkTipCustomModelTitle": {
+    "message": "Custom model ID: "
+  },
+  "apiChunkTipCustomModelBody": {
+    "message": "Enter any text model ID slug supported by your selected provider (e.g. gpt-5-mini, deepseek/deepseek-r1:free) to use newly released models without updating. Audio-only models (such as whisper-*) are not compatible."
   }
 }

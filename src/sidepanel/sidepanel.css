@@ -1697,13 +1697,89 @@ html, body {
 }
 
 /* ============ [API] Tab ============ */
-.dlp-api-key-link {
+.dlp-api-provider-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dlp-api-provider-badge.is-free {
+  color: var(--accent-bright);
+  background: var(--accent-soft);
+}
+
+.dlp-api-provider-badge.is-paid {
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+}
+
+.dlp-api-provider-badge.is-gateway {
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.14);
+}
+
+.dlp-api-key-header {
+  flex-wrap: nowrap;
+  min-height: 18px;
+  gap: 6px;
+}
+
+.dlp-api-key-actions {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.dlp-api-import-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--accent-bright);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 120ms ease;
+}
+
+.dlp-api-import-btn:hover {
+  opacity: 0.82;
+  text-decoration: underline;
+}
+
+.dlp-api-import-btn[hidden],
+.dlp-api-action-sep[hidden],
+.dlp-api-custom-model[hidden] {
+  display: none;
+}
+
+.dlp-api-action-sep {
+  font-size: 11px;
+  line-height: 1;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.dlp-api-key-link {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   font-size: 11px;
   font-weight: 500;
+  line-height: 1;
   color: var(--accent-bright);
   text-decoration: none;
   white-space: nowrap;
@@ -1720,6 +1796,15 @@ html, body {
   width: 11px;
   height: 11px;
   display: block;
+}
+
+.dlp-api-custom-model {
+  flex: 0 0 auto;
+  width: 100%;
+  height: 34px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  margin-top: 2px;
 }
 
 .dlp-check-row {

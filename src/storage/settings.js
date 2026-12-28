@@ -4,6 +4,17 @@
 // aiSyncEnabled, chunkEnabled, chunkFilter, rhythm) are strictly isolated under `platforms[platformId]`.
 
 import { t } from '../core/i18n.js';
+import {
+  AI_CHUNK_PROVIDER_IDS,
+  AI_SYNC_PROVIDER_IDS,
+  DEFAULT_AI_SYNC_PROVIDER,
+  DEFAULT_CHUNK_PROVIDER,
+  GEMINI_CHUNK_MODELS,
+  GEMINI_SYNC_MODELS,
+  getDefaultModelForProvider,
+  normalizeProviderId,
+  sanitizeModelId,
+} from '../core/ai-providers.js';
 import { getPlatformIds } from '../platforms/registry.js';
 import { ensureStorageMigrated } from './migrate.js';
 
@@ -48,108 +59,49 @@ export const DEFAULT_HOTKEYS = {
 
 export const HOTKEY_ACTIONS = Object.keys(DEFAULT_HOTKEYS);
 
-export const GEMINI_MODELS = [
-  {
-    id: 'gemini-3.5-transcribe',
-    get label() {
-      return t('modelAiTranscribeLabel', undefined, 'Gemini 3.5 Transcribe (Default · Best word-level precision)');
-    },
-    get description() {
-      return t(
-        'modelAiTranscribeDesc',
-        undefined,
-        'Dedicated speech model with word timestamps · auto multimodal fallback if unmatched'
-      );
-    },
-  },
-  {
-    id: 'gemini-3.6-flash',
-    get label() {
-      return t('modelAiFlash36Label', undefined, 'Gemini 3.6 Flash (Balanced accuracy)');
-    },
-    get description() {
-      return t('modelAiFlash36Desc', undefined, 'High accuracy in noisy scenes or overlapping dialogue');
-    },
-  },
-  {
-    id: 'gemini-3.5-flash-lite',
-    get label() {
-      return t('modelAiFlashLite35Label', undefined, 'Gemini 3.5 Flash-Lite (Fast & low cost)');
-    },
-    get description() {
-      return t('modelAiFlashLite35Desc', undefined, 'Fastest and most economical multimodal audio model');
-    },
-  },
-  {
-    id: 'gemini-3.1-flash-lite',
-    get label() {
-      return t('modelAiFlashLite31Label', undefined, 'Gemini 3.1 Flash-Lite (Ultra-lightweight)');
-    },
-    get description() {
-      return t('modelAiFlashLite31Desc', undefined, 'Optimized for lightweight frequent requests');
-    },
-  },
-  {
-    id: 'gemini-4-hydrogen',
-    get label() {
-      return t('modelAiHydrogenLabel', undefined, 'Gemini 4 Hydrogen (Next-gen balanced)');
-    },
-    get description() {
-      return t('modelAiHydrogenDesc', undefined, 'Next-generation Gemini 4 multimodal audio analysis');
-    },
-  },
-];
+export const GEMINI_MODELS = GEMINI_SYNC_MODELS;
 
-export const CHUNK_MODELS = [
-  {
-    id: 'gemini-3.5-flash-lite',
-    get label() {
-      return t('modelChunkFlashLite35Label', undefined, 'Gemini 3.5 Flash-Lite (Default · Fast & low cost)');
-    },
-    get description() {
-      return t(
-        'modelChunkFlashLite35Desc',
-        undefined,
-        'Fast, low-cost model optimized for 2–3 min sliding-window analysis'
-      );
-    },
-  },
-  {
-    id: 'gemini-3.1-flash-lite',
-    get label() {
-      return t('modelChunkFlashLite31Label', undefined, 'Gemini 3.1 Flash-Lite (Ultra-lightweight)');
-    },
-    get description() {
-      return t('modelChunkFlashLite31Desc', undefined, 'Lightweight model suited for continuous subtitle batching');
-    },
-  },
-  {
-    id: 'gemini-3.6-flash',
-    get label() {
-      return t('modelChunkFlash36Label', undefined, 'Gemini 3.6 Flash (High precision)');
-    },
-    get description() {
-      return t(
-        'modelChunkFlash36Desc',
-        undefined,
-        'More precise extraction of complex slang, idioms & cultural references'
-      );
-    },
-  },
-];
+export const CHUNK_MODELS = GEMINI_CHUNK_MODELS;
+
+function buildDefaultProviderConfigs(feature) {
+  const ids = feature === 'sync' ? AI_SYNC_PROVIDER_IDS : AI_CHUNK_PROVIDER_IDS;
+  const out = {};
+  for (const pid of ids) {
+    out[pid] = {
+      apiKey: '',
+      model: getDefaultModelForProvider(feature, pid),
+    };
+  }
+  return out;
+}
+
+function cloneProviderConfigs(configs) {
+  const out = {};
+  if (!configs || typeof configs !== 'object') return out;
+  for (const [pid, entry] of Object.entries(configs)) {
+    out[pid] = {
+      apiKey: typeof entry?.apiKey === 'string' ? entry.apiKey : '',
+      model: typeof entry?.model === 'string' ? entry.model : '',
+    };
+  }
+  return out;
+}
 
 export const DEFAULT_AI_SYNC = {
   enabled: false,
   enabledEpisodeKey: '',
+  provider: DEFAULT_AI_SYNC_PROVIDER,
   apiKey: '',
   model: 'gemini-3.5-transcribe',
   modelExplicitlyChosen: false,
+  providerConfigs: buildDefaultProviderConfigs('sync'),
 };
 
 export const DEFAULT_CHUNK_API = {
-  provider: 'gemini',
+  provider: DEFAULT_CHUNK_PROVIDER,
   model: 'gemini-3.5-flash-lite',
   apiKey: '',
+  providerConfigs: buildDefaultProviderConfigs('chunk'),
   autoPreprocess: true,
   promptOnCachedEpisode: true,
   searchTabMode: 'reuse', // 'reuse' | 'new'
@@ -391,37 +343,97 @@ function sanitizeHotkeyEntry(raw, defaults) {
   };
 }
 
-function sanitizeSharedAiSync(raw) {
-  const src = raw && typeof raw === 'object' ? raw : {};
-  const validIds = new Set(GEMINI_MODELS.map((m) => m.id));
-  const explicit = Boolean(src.modelExplicitlyChosen);
-  let model = typeof src.model === 'string' && validIds.has(src.model)
-    ? src.model
-    : DEFAULT_AI_SYNC.model;
+function sanitizeProviderConfigs(feature, rawConfigs, activeProvider, topApiKey, topModel, explicitGeminiSync = false) {
+  const ids = feature === 'sync' ? AI_SYNC_PROVIDER_IDS : AI_CHUNK_PROVIDER_IDS;
+  const srcConfigs = rawConfigs && typeof rawConfigs === 'object' ? rawConfigs : {};
+  const configs = {};
 
-  // One-time default upgrade from legacy flash-lite default to gemini-3.5-transcribe
-  if (!explicit && model === 'gemini-3.5-flash-lite') {
-    model = DEFAULT_AI_SYNC.model;
+  for (const pid of ids) {
+    const rawEntry = srcConfigs[pid] && typeof srcConfigs[pid] === 'object' ? srcConfigs[pid] : null;
+    const isActive = pid === activeProvider;
+
+    const rawKey =
+      rawEntry && typeof rawEntry.apiKey === 'string'
+        ? rawEntry.apiKey.trim()
+        : isActive && typeof topApiKey === 'string'
+          ? topApiKey.trim()
+          : '';
+
+    let rawMod =
+      rawEntry && typeof rawEntry.model === 'string' && rawEntry.model.trim()
+        ? rawEntry.model.trim()
+        : isActive && typeof topModel === 'string' && topModel.trim()
+          ? topModel.trim()
+          : getDefaultModelForProvider(feature, pid);
+
+    // Preserve one-time default upgrade from legacy Gemini flash-lite AI Sync default to transcribe
+    if (feature === 'sync' && pid === 'gemini' && !explicitGeminiSync && rawMod === 'gemini-3.5-flash-lite') {
+      rawMod = 'gemini-3.5-transcribe';
+    }
+
+    configs[pid] = {
+      apiKey: rawKey,
+      model: sanitizeModelId(feature, pid, rawMod),
+    };
   }
 
+  // If top-level apiKey/model were supplied directly (e.g. legacy v1.4.0 flat write or test fixture),
+  // keep the active provider's bucket synchronized when providerConfigs didn't explicitly carry it.
+  if (typeof topApiKey === 'string' && (!srcConfigs[activeProvider] || srcConfigs[activeProvider].apiKey === undefined)) {
+    configs[activeProvider].apiKey = topApiKey.trim();
+  }
+  if (typeof topModel === 'string' && topModel.trim() && (!srcConfigs[activeProvider] || srcConfigs[activeProvider].model === undefined)) {
+    let mod = topModel.trim();
+    if (feature === 'sync' && activeProvider === 'gemini' && !explicitGeminiSync && mod === 'gemini-3.5-flash-lite') {
+      mod = 'gemini-3.5-transcribe';
+    }
+    configs[activeProvider].model = sanitizeModelId(feature, activeProvider, mod);
+  }
+
+  return configs;
+}
+
+function sanitizeSharedAiSync(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const provider = normalizeProviderId('sync', src.provider);
+  const explicit = Boolean(src.modelExplicitlyChosen);
+  const providerConfigs = sanitizeProviderConfigs(
+    'sync',
+    src.providerConfigs,
+    provider,
+    src.apiKey,
+    src.model,
+    explicit
+  );
+  const active = providerConfigs[provider];
+
   return {
-    apiKey: typeof src.apiKey === 'string' ? src.apiKey.trim() : '',
-    model,
+    provider,
+    apiKey: active.apiKey,
+    model: active.model,
     modelExplicitlyChosen: explicit,
+    providerConfigs,
   };
 }
 
 function sanitizeChunkApi(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
-  const validIds = new Set(CHUNK_MODELS.map((m) => m.id));
-  const model = typeof src.model === 'string' && validIds.has(src.model)
-    ? src.model
-    : DEFAULT_CHUNK_API.model;
+  const provider = normalizeProviderId('chunk', src.provider);
+  const providerConfigs = sanitizeProviderConfigs(
+    'chunk',
+    src.providerConfigs,
+    provider,
+    src.apiKey,
+    src.model,
+    true
+  );
+  const active = providerConfigs[provider];
 
   return {
-    provider: 'gemini',
-    model,
-    apiKey: typeof src.apiKey === 'string' ? src.apiKey.trim() : '',
+    provider,
+    model: active.model,
+    apiKey: active.apiKey,
+    providerConfigs,
     autoPreprocess:
       typeof src.autoPreprocess === 'boolean'
         ? src.autoPreprocess
@@ -431,6 +443,49 @@ function sanitizeChunkApi(raw) {
         ? src.promptOnCachedEpisode
         : DEFAULT_CHUNK_API.promptOnCachedEpisode,
     searchTabMode: src.searchTabMode === 'new' ? 'new' : 'reuse',
+  };
+}
+
+function mergeAiConfigPatch(feature, prevCfg, patch) {
+  const prev = prevCfg && typeof prevCfg === 'object' ? prevCfg : {};
+  const src = patch && typeof patch === 'object' ? patch : {};
+  const nextProvider = normalizeProviderId(
+    feature,
+    src.provider !== undefined ? src.provider : prev.provider
+  );
+  const nextProviderConfigs = cloneProviderConfigs(prev.providerConfigs);
+  if (src.providerConfigs && typeof src.providerConfigs === 'object') {
+    for (const [pid, entry] of Object.entries(src.providerConfigs)) {
+      if (!entry || typeof entry !== 'object') continue;
+      nextProviderConfigs[pid] = {
+        ...(nextProviderConfigs[pid] || {}),
+        ...entry,
+      };
+    }
+  }
+  const existingBucket = nextProviderConfigs[nextProvider] || {
+    apiKey: '',
+    model: getDefaultModelForProvider(feature, nextProvider),
+  };
+  const nextApiKey =
+    src.apiKey !== undefined ? String(src.apiKey || '').trim() : existingBucket.apiKey || '';
+  const nextModel =
+    src.model !== undefined
+      ? sanitizeModelId(feature, nextProvider, src.model)
+      : existingBucket.model || getDefaultModelForProvider(feature, nextProvider);
+
+  nextProviderConfigs[nextProvider] = {
+    apiKey: nextApiKey,
+    model: nextModel,
+  };
+
+  return {
+    ...prev,
+    ...src,
+    provider: nextProvider,
+    apiKey: nextApiKey,
+    model: nextModel,
+    providerConfigs: nextProviderConfigs,
   };
 }
 
@@ -696,10 +751,14 @@ export function mergePlatformSettings(v2OrFlat, platformId = '') {
     listTextSize: v2.shared.listTextSize,
     aiSync: {
       ...v2.shared.aiSync,
+      providerConfigs: cloneProviderConfigs(v2.shared.aiSync.providerConfigs),
       enabled: override.aiSyncEnabled,
       enabledEpisodeKey: override.aiSyncEnabled ? override.aiSyncEnabledEpisodeKey : '',
     },
-    chunkApi: { ...v2.shared.chunkApi },
+    chunkApi: {
+      ...v2.shared.chunkApi,
+      providerConfigs: cloneProviderConfigs(v2.shared.chunkApi.providerConfigs),
+    },
     chunkFilter: {
       preset: override.chunkFilter.preset,
       categories: { ...override.chunkFilter.categories },
@@ -859,7 +918,6 @@ export class SettingsStore {
     for (const key of [
       'showSecondaryInList',
       'listTextSize',
-      'chunkApi',
       'hotkeys',
       'primaryStyle',
       'secondaryStyle',
@@ -867,6 +925,10 @@ export class SettingsStore {
       if (src[key] !== undefined) {
         nextShared[key] = src[key];
       }
+    }
+
+    if (src.chunkApi && typeof src.chunkApi === 'object') {
+      nextShared.chunkApi = mergeAiConfigPatch('chunk', nextShared.chunkApi, src.chunkApi);
     }
 
     const ensureBucket = () => {
@@ -891,10 +953,7 @@ export class SettingsStore {
         ...sharedAiPatch
       } = src.aiSync;
       if (Object.keys(sharedAiPatch).length > 0) {
-        nextShared.aiSync = {
-          ...nextShared.aiSync,
-          ...sharedAiPatch,
-        };
+        nextShared.aiSync = mergeAiConfigPatch('sync', nextShared.aiSync, sharedAiPatch);
       }
       if (typeof aiEnabled === 'boolean' || typeof aiEpisodeKey === 'string') {
         const prevBucket = ensureBucket();
@@ -982,10 +1041,7 @@ export class SettingsStore {
       ...this._v2,
       shared: {
         ...this._v2.shared,
-        chunkApi: {
-          ...this._v2.shared.chunkApi,
-          ...(patch && typeof patch === 'object' ? patch : {}),
-        },
+        chunkApi: mergeAiConfigPatch('chunk', this._v2.shared.chunkApi, patch),
       },
     });
     await this._persist();

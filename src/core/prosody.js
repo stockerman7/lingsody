@@ -2,6 +2,50 @@
 // Zero DOM / Chrome API dependencies; compatible with chunk-engine tokens ({ isWord, isStage, clean, wordIdx })
 // as well as generic { type: 'word'|'punct'|'newline', normalized, wordIndex } token shapes.
 
+import { isEnglishSubtitleTrack } from './chunk-engine.js';
+
+const NON_ENGLISH_AUDIO_LABEL_RE =
+  /한국어|korean|日本語|japanese|中文|chinese|광둥어|북경어|español|spanish|français|french|deutsch|german|português|portuguese|italiano|italian|tiếng việt|vietnamese|ไทย|thai|русский|russian|العربية|arabic|हिन्दी|hindi|türkçe|turkish|polski|polish|nederlands|dutch|svenska|swedish|인도네시아|베트남|태국|스페인|프랑스|독일|중국|일본|러시아/i;
+
+/**
+ * Check whether an active audio track represents English speech.
+ * Fail-open (`true`) when audio track metadata is unavailable/unknown or uses generic
+ * labels like "Original" / "Dolby Atmos" without a language code.
+ */
+export function isEnglishAudioTrack(audioTrack) {
+  if (!audioTrack || typeof audioTrack !== 'object') return true;
+  const lang = String(audioTrack.language || audioTrack.bcp47 || '').trim().toLowerCase();
+  if (lang) {
+    return lang === 'en' || lang.startsWith('en-') || lang.startsWith('en_') || lang === 'eng';
+  }
+  const label = String(audioTrack.label || audioTrack.displayName || audioTrack.name || '').trim();
+  if (label) {
+    if (/\benglish\b|영어/i.test(label)) return true;
+    if (NON_ENGLISH_AUDIO_LABEL_RE.test(label)) return false;
+  }
+  return true;
+}
+
+/**
+ * English prosody rhythm is only accurate when BOTH spoken audio and primary subtitles
+ * are English (e.g. disables rhythm on Korean dubbing + English subtitles or Korean subtitles).
+ */
+export function isRhythmLanguageEligible({
+  primaryTrack = null,
+  primaryCues = [],
+  audioTrack = null,
+} = {}) {
+  const cues = Array.isArray(primaryCues) ? primaryCues : [];
+  const primaryIsEnglish =
+    cues.length > 0
+      ? isEnglishSubtitleTrack(primaryTrack, cues)
+      : primaryTrack
+        ? isEnglishSubtitleTrack(primaryTrack, [])
+        : true;
+  if (!primaryIsEnglish) return false;
+  return isEnglishAudioTrack(audioTrack);
+}
+
 const UNSTRESSED_WORDS = new Set([
   // Articles
   'a',

@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { OPTIONAL_AI_HOST_PERMISSIONS } from '../src/core/ai-providers.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -186,6 +187,7 @@ export function buildManifestObject(baseManifest, target = 'unified') {
     ...baseManifest,
     commands: cfg.commands,
     host_permissions: cfg.host_permissions,
+    optional_host_permissions: [...OPTIONAL_AI_HOST_PERMISSIONS],
     content_scripts: cfg.content_scripts,
     web_accessible_resources: cfg.web_accessible_resources,
   };

@@ -3,6 +3,13 @@
 // chrome://extensions/shortcuts commands, Gemini API testing, chunk batch/word lookup proxy,
 // and state-locked tabCapture + Offscreen AI Auto-Sync orchestration.
 
+import {
+  getDefaultModelForProvider,
+  getProviderMeta,
+  getProviderOrigin,
+  normalizeProviderId,
+  providerNeedsOptionalPermission,
+} from '../core/ai-providers.js';
 import { computeAiSyncOffsets, selectCandidateCues } from '../core/ai-sync.js';
 import { t } from '../core/i18n.js';
 import { detectPlatform, getAllMatchPatterns, getAllPlatforms } from '../platforms/registry.js';
@@ -21,11 +28,11 @@ import {
   setPlatformEnabledInV2,
 } from '../storage/settings.js';
 import {
-  analyzeAudioForSync,
-  analyzeChunkBatch,
-  lookupWordMeaning,
-  testGeminiConnection,
-} from './gemini-client.js';
+  analyzeAudioForSyncWithProvider,
+  analyzeChunkBatchWithProvider,
+  lookupWordMeaningWithProvider,
+  testProviderConnection,
+} from './ai-router.js';
 
 const AI_JOB_LOCK_KEY = 'dlp_ai_sync_job_state';
 const CHUNK_SEARCH_TAB_KEY = 'dlp_chunk_search_tab_id';
@@ -672,6 +679,19 @@ async function notifyTabAiStatus(tabId, statusPayload) {
   }
 }
 
+async function hasOptionalProviderPermission(providerId) {
+  if (!providerNeedsOptionalPermission(providerId)) return true;
+  const origin = getProviderOrigin(providerId);
+  if (!origin || !chrome.permissions || typeof chrome.permissions.contains !== 'function') {
+    return true;
+  }
+  try {
+    return await chrome.permissions.contains({ origins: [origin] });
+  } catch {
+    return false;
+  }
+}
+
 async function analyzeCapturedClipAndApply({
   tabId,
   captureStartContentTime,
@@ -684,13 +704,28 @@ async function analyzeCapturedClipAndApply({
 }) {
   const settings = await readSettingsV2();
   const aiCfg = settings.shared.aiSync || {};
+  const provider = normalizeProviderId('sync', aiCfg.provider);
+  const providerMeta = getProviderMeta(provider);
   const apiKey = String(aiCfg.apiKey || '').trim();
   const explicit = Boolean(aiCfg.modelExplicitlyChosen);
-  const rawModel = aiCfg.model || 'gemini-3.5-transcribe';
-  const model = !explicit && rawModel === 'gemini-3.5-flash-lite' ? 'gemini-3.5-transcribe' : rawModel;
+  const rawModel = aiCfg.model || getDefaultModelForProvider('sync', provider);
+  const model =
+    provider === 'gemini' && !explicit && rawModel === 'gemini-3.5-flash-lite'
+      ? 'gemini-3.5-transcribe'
+      : rawModel;
 
   if (!apiKey) {
-    const errMsg = t('errAiNeedKeyFirst', undefined, 'Please enter and save your Gemini API key in the API tab first.');
+    const errMsg = t('errAiNeedKeyFirst', undefined, 'Please enter and save your API key in the API tab first.');
+    await notifyTabAiStatus(tabId, { status: 'error', error: errMsg });
+    return { ok: false, error: errMsg };
+  }
+
+  if (!(await hasOptionalProviderPermission(provider))) {
+    const errMsg = t(
+      'errProviderPermissionMissing',
+      [providerMeta.displayName],
+      'Host permission for $1 is required. Click Save or Test Connection in the API tab to grant it.'
+    );
     await notifyTabAiStatus(tabId, { status: 'error', error: errMsg });
     return { ok: false, error: errMsg };
   }
@@ -729,12 +764,14 @@ async function analyzeCapturedClipAndApply({
   }
 
   await chrome.storage.session.set({ [AI_JOB_LOCK_KEY]: 'analyzing' }).catch(() => {});
+  const displayModel = provider === 'gemini' ? model : `${providerMeta.shortName} · ${model}`;
   await notifyTabAiStatus(tabId, {
     status: 'analyzing',
-    message: t('statusAiAnalyzingModel', [model], `Analyzing with ${model}…`),
+    message: t('statusAiAnalyzingModel', [displayModel], `Analyzing with ${displayModel}…`),
   });
 
-  const analysis = await analyzeAudioForSync({
+  const analysis = await analyzeAudioForSyncWithProvider({
+    provider,
     apiKey,
     model,
     wavBase64,
@@ -767,7 +804,10 @@ async function analyzeCapturedClipAndApply({
     return { ok: false, error: errMsg };
   }
 
-  const appliedModel = analysis.usedModel || model;
+  const appliedModel =
+    provider === 'gemini'
+      ? analysis.usedModel || model
+      : `${providerMeta.shortName} · ${analysis.usedModel || model}`;
 
   await chrome.tabs.sendMessage(tabId, {
     type: 'DLP_APPLY_AI_SYNC',
@@ -811,10 +851,22 @@ async function runAiAutoSync(tabId, { silentOnAuthError = false } = {}) {
 
     const settings = await readSettingsV2();
     const aiCfg = settings.shared.aiSync || {};
+    const provider = normalizeProviderId('sync', aiCfg.provider);
+    const providerMeta = getProviderMeta(provider);
     const apiKey = String(aiCfg.apiKey || '').trim();
 
     if (!apiKey) {
-      const errMsg = t('errAiNeedKeyFirst', undefined, 'Please enter and save your Gemini API key in the API tab first.');
+      const errMsg = t('errAiNeedKeyFirst', undefined, 'Please enter and save your API key in the API tab first.');
+      if (!silentOnAuthError) await notifyTabAiStatus(tabId, { status: 'error', error: errMsg });
+      return { ok: false, error: errMsg };
+    }
+
+    if (!(await hasOptionalProviderPermission(provider))) {
+      const errMsg = t(
+        'errProviderPermissionMissing',
+        [providerMeta.displayName],
+        'Host permission for $1 is required. Click Save or Test Connection in the API tab to grant it.'
+      );
       if (!silentOnAuthError) await notifyTabAiStatus(tabId, { status: 'error', error: errMsg });
       return { ok: false, error: errMsg };
     }
@@ -956,10 +1008,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  if (message.type === 'DLP_TEST_GEMINI_API') {
+  if (message.type === 'DLP_TEST_AI_API' || message.type === 'DLP_TEST_GEMINI_API') {
     (async () => {
       try {
-        const res = await testGeminiConnection({
+        const res = await testProviderConnection({
+          provider: message.provider || 'gemini',
+          feature: message.feature || 'chunk',
           apiKey: message.apiKey,
           model: message.model,
         });
@@ -1100,8 +1154,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       try {
         const settings = await readSettingsV2();
         const chunkCfg = settings.shared.chunkApi || {};
+        const provider = normalizeProviderId('chunk', chunkCfg.provider);
+        const providerMeta = getProviderMeta(provider);
         const apiKey = String(chunkCfg.apiKey || '').trim();
-        const model = chunkCfg.model || 'gemini-3.5-flash-lite';
+        const model = chunkCfg.model || getDefaultModelForProvider('chunk', provider);
         if (!apiKey) {
           safeSendResponse(sendResponse, {
             ok: false,
@@ -1111,10 +1167,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           });
           return;
         }
+        if (!(await hasOptionalProviderPermission(provider))) {
+          safeSendResponse(sendResponse, {
+            ok: false,
+            authError: true,
+            error: t(
+              'errProviderPermissionMissing',
+              [providerMeta.displayName],
+              'Host permission for $1 is required. Click Save or Test Connection in the API tab to grant it.'
+            ),
+          });
+          return;
+        }
 
         controller = new AbortController();
         registerTabChunkController(tabId, controller);
-        const res = await analyzeChunkBatch({
+        const res = await analyzeChunkBatchWithProvider({
+          provider,
           apiKey,
           model,
           cues: Array.isArray(message.cues) ? message.cues : [],
@@ -1150,20 +1219,35 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       try {
         const settings = await readSettingsV2();
         const chunkCfg = settings.shared.chunkApi || {};
+        const provider = normalizeProviderId('chunk', chunkCfg.provider);
+        const providerMeta = getProviderMeta(provider);
         const apiKey = String(chunkCfg.apiKey || '').trim();
-        const model = chunkCfg.model || 'gemini-3.5-flash-lite';
+        const model = chunkCfg.model || getDefaultModelForProvider('chunk', provider);
         if (!apiKey) {
           safeSendResponse(sendResponse, {
             ok: false,
             missingKey: true,
             noApiKey: true,
-            error: t('errWordNeedApiKey', undefined, 'Enter your Gemini API key in the API tab to look up words.'),
+            error: t('errWordNeedApiKey', undefined, 'Enter your API key in the API tab to look up words.'),
+          });
+          return;
+        }
+        if (!(await hasOptionalProviderPermission(provider))) {
+          safeSendResponse(sendResponse, {
+            ok: false,
+            authError: true,
+            error: t(
+              'errProviderPermissionMissing',
+              [providerMeta.displayName],
+              'Host permission for $1 is required. Click Save or Test Connection in the API tab to grant it.'
+            ),
           });
           return;
         }
         controller = new AbortController();
         registerTabChunkController(tabId, controller);
-        const res = await lookupWordMeaning({
+        const res = await lookupWordMeaningWithProvider({
+          provider,
           apiKey,
           model,
           word: message.word,

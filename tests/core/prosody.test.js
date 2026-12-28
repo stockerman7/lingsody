@@ -8,6 +8,8 @@ import {
   estimateSyllables,
   estimateWordTimings,
   findActiveWordBeatIndex,
+  isEnglishAudioTrack,
+  isRhythmLanguageEligible,
 } from '../../src/core/prosody.js';
 import { mapChunksToTokens, tokenizeSubtitleText } from '../../src/core/chunk-engine.js';
 
@@ -249,4 +251,50 @@ test('estimateWordTimings allocates speaker-turn pause on 2-speaker newline dash
   // Soft wrap adds ZERO artificial pause compared to single line
   assert.ok(Math.abs(softWrap[1].start - singleLine[1].start) < 1e-6);
   assert.ok(Math.abs(softWrap[1].end - singleLine[1].end) < 1e-6);
+});
+
+test('isEnglishAudioTrack and isRhythmLanguageEligible require both audio and primary subtitle to be English', () => {
+  const enTrack = { language: 'en', label: 'English' };
+  const koTrack = { language: 'ko', label: '한국어' };
+  const enCues = [{ id: '1', text: 'Let us figure this out.' }];
+  const koCues = [{ id: '1', text: '이걸 해결해 보자.' }];
+
+  // Audio track classification
+  assert.equal(isEnglishAudioTrack({ language: 'en', label: 'English' }), true);
+  assert.equal(isEnglishAudioTrack({ language: 'en-US', label: 'English [Original]' }), true);
+  assert.equal(isEnglishAudioTrack({ language: 'eng', label: '' }), true);
+  assert.equal(isEnglishAudioTrack({ language: '', label: '영어' }), true);
+  assert.equal(isEnglishAudioTrack({ language: 'ko', label: 'Korean' }), false);
+  assert.equal(isEnglishAudioTrack({ language: 'ja', label: '日本語' }), false);
+  assert.equal(isEnglishAudioTrack({ language: '', label: '한국어' }), false);
+  assert.equal(isEnglishAudioTrack({ language: '', label: 'Original 5.1' }), true);
+  // Fail-open when audio metadata is unknown/unavailable
+  assert.equal(isEnglishAudioTrack(null), true);
+  assert.equal(isEnglishAudioTrack({ language: '', label: '' }), true);
+
+  // Combined rhythm eligibility (Audio + Primary Subtitle)
+  assert.equal(
+    isRhythmLanguageEligible({ primaryTrack: enTrack, primaryCues: enCues, audioTrack: { language: 'en', label: 'English' } }),
+    true
+  );
+  // Korean dubbing + English primary subtitle -> Rhythm OFF
+  assert.equal(
+    isRhythmLanguageEligible({ primaryTrack: enTrack, primaryCues: enCues, audioTrack: { language: 'ko', label: '한국어' } }),
+    false
+  );
+  // English audio + Korean primary subtitle -> Rhythm OFF
+  assert.equal(
+    isRhythmLanguageEligible({ primaryTrack: koTrack, primaryCues: koCues, audioTrack: { language: 'en', label: 'English' } }),
+    false
+  );
+  // Korean audio + Korean primary subtitle -> Rhythm OFF
+  assert.equal(
+    isRhythmLanguageEligible({ primaryTrack: koTrack, primaryCues: koCues, audioTrack: { language: 'ko', label: '한국어' } }),
+    false
+  );
+  // Unknown audio metadata + English subtitle -> fail-open ON
+  assert.equal(
+    isRhythmLanguageEligible({ primaryTrack: enTrack, primaryCues: enCues, audioTrack: null }),
+    true
+  );
 });

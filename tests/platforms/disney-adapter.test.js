@@ -311,3 +311,43 @@ test('5. DisneySubtitleAdapter resolves composite preference key "en|English [CC
 
   adapter.destroy();
 });
+
+test('6. DisneySubtitleAdapter tracks active audioTrack from network-bridge and clears on reset', () => {
+  const adapter = new DisneySubtitleAdapter({
+    getPathname: () => '/ko-kr/play/ep-audio-test',
+    postMessage: () => {},
+  });
+  let notifyCount = 0;
+  adapter.subscribe(() => {
+    notifyCount += 1;
+  });
+
+  assert.equal(adapter.getState().audioTrack, null);
+
+  adapter.ingestNetworkMessage({
+    type: 'audio-track',
+    generation: 1,
+    audioTrack: { language: 'en', label: 'English', source: 'hls-playlist' },
+  });
+  assert.deepEqual(adapter.getState().audioTrack, {
+    language: 'en',
+    label: 'English',
+    source: 'hls-playlist',
+  });
+  assert.equal(notifyCount, 1);
+
+  // Live mid-episode switch to Korean dubbing updates audioTrack & notifies
+  adapter.ingestNetworkMessage({
+    type: 'audio-track',
+    generation: 1,
+    audioTrack: { language: 'ko', label: '한국어', source: 'hls-playlist' },
+  });
+  assert.equal(adapter.getState().audioTrack.language, 'ko');
+  assert.equal(notifyCount, 2);
+
+  // Route reset clears audioTrack
+  adapter.ingestNetworkMessage({ type: 'reset', generation: 2 });
+  assert.equal(adapter.getState().audioTrack, null);
+
+  adapter.destroy();
+});

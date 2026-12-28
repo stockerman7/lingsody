@@ -14,7 +14,7 @@
       <a class="brand" href="./">
         <img class="brand-icon" src="../assets/icon-128.png" alt="Lingsody" />
         <span>Lingsody</span>
-        <span class="version-pill">v1.4.0</span>
+        <span class="version-pill">v1.5.0</span>
       </a>
       <nav class="header-nav" aria-label="주요 메뉴">
         <a href="#shortcuts">단축키 배치도</a>
@@ -44,7 +44,7 @@
       <div class="hero-note">
         <span>💡</span>
         <span>
-          <strong>자막 언어 안내:</strong> AI 청크 분석, 말풍선 호버 사전, 리듬 시각화는 <strong>주 자막(영어)</strong> 기준으로 동작하며, <strong>보조 자막은 Disney+와 Netflix가 제공하는 모든 언어</strong>를 자유롭게 조합해 사용할 수 있습니다.
+          <strong>자막 · 음성 언어 안내:</strong> AI 청크 분석과 말풍선 호버 사전은 <strong>주 자막(영어)</strong> 기준으로 동작하며(리듬 시각화는 <strong>영어 음성 + 영어 주 자막</strong> 일치 시 활성), <strong>보조 자막은 Disney+와 Netflix가 제공하는 모든 언어</strong>를 자유롭게 조합할 수 있습니다.
         </span>
       </div>
       <div class="hero-actions">
@@ -143,7 +143,7 @@
         <div class="step-body">
           <span class="step-label">5단계 · API &gt; AI 청크</span>
           <h2>0ms 청크 표시 필터 &amp; 재시청 모달</h2>
-          <p class="step-summary">API를 다시 부르지 않고도 보고 싶은 청크 유형만 골라 보고, 플랫폼별 공정 할당 캐시로 에피소드를 안전하게 이어 볼 수 있습니다.</p>
+          <p class="step-summary">API(기본 Google Gemini 무료 티어, OpenAI, Anthropic Claude, OpenRouter 지원)를 다시 부르지 않고도 보고 싶은 청크 유형만 골라 보고, 플랫폼별 공정 할당 캐시로 에피소드를 안전하게 이어 볼 수 있습니다.</p>
           <ol class="callout-list">
             <li><span class="badge-num">1</span><div><strong>공정 할당 캐시 제어</strong> — 현재 에피소드의 미분석 구간만 이어서 분석하거나, 처음부터 다시 분석하고 전체 7.5MB 공정 할당 LRU 캐시(최대 200편, 플랫폼당 최소 80편 보장)를 관리합니다.</div></li>
             <li><span class="badge-num">2</span><div><strong>0ms 필터 프리셋</strong> — <code>전체</code> / <code>실전 몰입</code>(기본) / <code>핵심 숙어</code> 3가지 프리셋을 API 재호출 없이 즉시 전환합니다.</div></li>
@@ -166,7 +166,7 @@
             <li><span class="badge-num">1</span><div><strong>자막 단위 탐색</strong> — 이전 자막(<kbd>,</kbd>), 현재 대사 1회 반복(<kbd>/</kbd>), 다음 자막(<kbd>.</kbd>)으로 정밀하게 이동합니다.</div></li>
             <li><span class="badge-num">2</span><div><strong>북마크 · AI 청크 · 리듬</strong> — 현재 대사 북마크(<kbd>B</kbd>), 북마크 필터 전환(<kbd>V</kbd>), AI 청크 모드(<kbd>C</kbd>), 리듬 모드(<kbd>N</kbd>)를 빠르게 전환합니다.</div></li>
             <li><span class="badge-num">3</span><div><strong>가리기 · 위치 · 수동 싱크</strong> — 주/보조 자막 가리기(<kbd>;</kbd> <kbd>'</kbd>), 높이 조절(<kbd>O</kbd> <kbd>L</kbd>), 0.1초(<kbd>[</kbd> <kbd>]</kbd>)·0.01초(<kbd>-</kbd> <kbd>=</kbd>) 미세 싱크와 초기화(<kbd>\</kbd>)를 지원합니다.</div></li>
-            <li><span class="badge-num">4</span><div><strong>에피소드별 0.01초 AI 자동 싱크</strong> — Gemini API 키로 탭 음성 8.5초를 분석해 시작·끝 오차를 자동 정렬합니다. 다음 에피소드 이동 시 자동으로 <code>OFF</code> 초기화되어 필요한 회차에서만 깔끔하게 사용할 수 있습니다.</div></li>
+            <li><span class="badge-num">4</span><div><strong>에피소드별 0.01초 AI 자동 싱크</strong> — Google Gemini(기본 무료 티어), OpenAI Whisper, 또는 Groq Whisper Turbo 키로 탭 음성 8.5초를 분석해 시작·끝 오차를 자동 정렬합니다. 다음 에피소드 이동 시 자동으로 <code>OFF</code> 초기화되어 필요한 회차에서만 깔끔하게 사용할 수 있습니다.</div></li>
             <li><span class="badge-num">5</span><div><strong>크롬 전역 단축키</strong> — <code>chrome://extensions/shortcuts</code>에서 앱 ON/OFF(<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd>), 사이드 패널(<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>), AI 자동 싱크 단축키를 변경할 수 있습니다.</div></li>
           </ol>
         </div>
@@ -212,7 +212,7 @@
       <div class="tips-grid">
         <div class="tip-card">
           <h3>🔒 기본 기능 100% 로컬 · 개발자 서버 없음</h3>
-          <p>이중 자막, 사이드 패널 대본, 검색, 북마크, 단축키, 수동 싱크, 리듬 시각화, 내장 구동사 폴백 사전은 외부 전송 없이 기기 안에서만 동작합니다. AI 싱크/청크는 사용자가 본인 Gemini API 키를 넣고 실행할 때만 Google 공식 API로 직접 통신합니다.</p>
+          <p>이중 자막, 사이드 패널 대본, 검색, 북마크, 단축키, 수동 싱크, 리듬 시각화, 내장 구동사 폴백 사전은 외부 전송 없이 기기 안에서만 동작합니다. AI 싱크/청크는 사용자가 선택한 제공자(기본 Google Gemini, OpenAI, Anthropic Claude, OpenRouter, Groq)의 본인 API 키를 넣고 실행할 때만 해당 공식 API로 직접 통신합니다.</p>
         </div>
         <div class="tip-card">
           <h3>🎬 Disney+ · Netflix 동시 멀티탭 격리</h3>

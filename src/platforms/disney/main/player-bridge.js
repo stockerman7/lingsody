@@ -34,6 +34,7 @@
     state: 'UNKNOWN',
     sampledAt: 0,
     hasSession: false,
+    audioTrack: null,
   };
 
   function resetState() {
@@ -50,7 +51,49 @@
     latest.seeking = false;
     latest.state = 'UNKNOWN';
     latest.sampledAt = 0;
+    latest.audioTrack = null;
     loggedFirstProgress = false;
+  }
+
+  function extractActiveAudioTrack(session, video) {
+    try {
+      const candidates = [
+        session && typeof session.getActiveAudioTrack === 'function' ? session.getActiveAudioTrack() : null,
+        session && session.activeAudioTrack,
+        session && session.audioTrack,
+        session && session.tracks && session.tracks.activeAudioTrack,
+      ];
+      for (const tr of candidates) {
+        if (!tr || typeof tr !== 'object') continue;
+        const language = String(tr.language || tr.lang || tr.bcp47 || '').trim().toLowerCase();
+        const label = String(tr.label || tr.name || tr.displayName || '').trim();
+        if (language || label) {
+          return { language, label };
+        }
+      }
+    } catch {
+      // Ignore inaccessible Hive properties
+    }
+
+    try {
+      const tracks = video && video.audioTracks;
+      if (tracks && tracks.length > 0) {
+        for (let i = 0; i < tracks.length; i++) {
+          const tr = tracks[i];
+          if (tr && tr.enabled) {
+            const language = String(tr.language || '').trim().toLowerCase();
+            const label = String(tr.label || '').trim();
+            if (language || label) {
+              return { language, label };
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignore
+    }
+
+    return null;
   }
 
   function routeCacheKey(pathname) {
@@ -466,6 +509,11 @@
     const stateTransition = /SEEK|REBUFFER|BUFFER|LOAD/i.test(String(latest.state || ''));
     const seeking = video ? Boolean(video.seeking || stateTransition) : Boolean(latest.seeking || stateTransition);
 
+    const activeAudio = extractActiveAudioTrack(activeSession, video);
+    if (activeAudio) {
+      latest.audioTrack = activeAudio;
+    }
+
     return {
       time: latest.time,
       duration: latest.duration ?? (video && Number.isFinite(video.duration) ? video.duration : null),
@@ -476,6 +524,7 @@
       state: latest.state,
       sampledAt: latest.sampledAt || performance.now(),
       hasSession: Boolean(activeSession),
+      audioTrack: latest.audioTrack ? { ...latest.audioTrack } : null,
     };
   }
 
@@ -544,6 +593,10 @@
             emitSnapshot();
           } else if (upperName === 'PLAYBACK_STATE_CHANGED' || upperName.includes('PLAYBACK_STATE_CHANGED')) {
             extractPlaybackState(data, this);
+            emitSnapshot();
+          } else if (upperName.includes('AUDIO_TRACK') || upperName.includes('AUDIO_CHANGED')) {
+            const activeAudio = extractActiveAudioTrack(this, videoFor(this));
+            if (activeAudio) latest.audioTrack = activeAudio;
             emitSnapshot();
           }
         } catch {

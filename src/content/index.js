@@ -22,6 +22,7 @@ import {
   removeChunkFromCueChunks,
 } from '../core/chunk-engine.js';
 import { lookupFallbackChunks, lookupFallbackWord } from '../core/chunk-fallback-dict.js';
+import { isRhythmLanguageEligible } from '../core/prosody.js';
 import { detectPlatform } from '../platforms/registry.js';
 import { SettingsStore, formatKeyCode, shouldResetAiSyncForEpisode } from '../storage/settings.js';
 import {
@@ -1282,14 +1283,32 @@ class LingsodyApp {
     return null;
   }
 
+  _getActiveAudioTrack(state) {
+    const adapterAudio = state?.audioTrack;
+    if (adapterAudio && (adapterAudio.language || adapterAudio.label)) {
+      return adapterAudio;
+    }
+    const clockSnap =
+      this.clock && typeof this.clock.getSnapshot === 'function' ? this.clock.getSnapshot() : null;
+    const clockAudio = clockSnap?.audioTrack;
+    if (clockAudio && (clockAudio.language || clockAudio.label)) {
+      return clockAudio;
+    }
+    return null;
+  }
+
   _isPrimaryTrackEnglish(state) {
     const primary = state?.primary;
     const cues = primary?.cues || [];
-    const sig = `${state?.generation || 0}|${primary?.track?.id || ''}|${primary?.track?.language || ''}|${cues.length}`;
+    const audioTrack = this._getActiveAudioTrack(state);
+    const sig = `${state?.generation || 0}|${primary?.track?.id || ''}|${primary?.track?.language || ''}|${cues.length}|${audioTrack?.language || ''}|${audioTrack?.label || ''}`;
     if (sig !== this._rhythmTrackSig) {
       this._rhythmTrackSig = sig;
-      this._rhythmPrimaryIsEnglish =
-        cues.length > 0 ? isEnglishSubtitleTrack(primary?.track, cues) : true;
+      this._rhythmPrimaryIsEnglish = isRhythmLanguageEligible({
+        primaryTrack: primary?.track || null,
+        primaryCues: cues,
+        audioTrack,
+      });
     }
     return this._rhythmPrimaryIsEnglish;
   }
@@ -1983,7 +2002,7 @@ class LingsodyApp {
 
   _getChunkApiSignature(s) {
     const cfg = s?.chunkApi || {};
-    return `${cfg.apiKey || ''}|${cfg.model || ''}|${cfg.autoPreprocess !== false ? '1' : '0'}`;
+    return `${cfg.provider || 'gemini'}|${cfg.apiKey || ''}|${cfg.model || ''}|${cfg.autoPreprocess !== false ? '1' : '0'}`;
   }
 
   _getChunkFilterSignature(s) {

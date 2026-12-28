@@ -610,3 +610,73 @@ test('attachSidePanelPointerAutoBlur blurs pointer-activated controls while pres
   docBus.emit('click', { target: afterBtn, detail: 1 }, false);
   assert.equal(afterBtn.blurred, 0);
 });
+
+test('SettingsStore preserves independent per-provider keys/models and migrates v1.4.0 Gemini settings', async () => {
+  // 1) Legacy v1.4.0 settings without provider / providerConfigs hydrate Gemini cleanly
+  const legacyV2 = sanitizeSettingsV2({
+    schemaVersion: 2,
+    shared: {
+      aiSync: {
+        apiKey: 'AIzaLegacySync',
+        model: 'gemini-3.6-flash',
+        modelExplicitlyChosen: true,
+      },
+      chunkApi: {
+        provider: 'gemini',
+        apiKey: 'AIzaLegacyChunk',
+        model: 'gemini-3.6-flash',
+      },
+    },
+    platforms: {},
+  });
+
+  assert.equal(legacyV2.shared.aiSync.provider, 'gemini');
+  assert.equal(legacyV2.shared.aiSync.apiKey, 'AIzaLegacySync');
+  assert.equal(legacyV2.shared.aiSync.providerConfigs.gemini.apiKey, 'AIzaLegacySync');
+  assert.equal(legacyV2.shared.aiSync.providerConfigs.gemini.model, 'gemini-3.6-flash');
+  assert.equal(legacyV2.shared.aiSync.providerConfigs.groq.model, 'whisper-large-v3-turbo');
+  assert.equal(legacyV2.shared.chunkApi.providerConfigs.gemini.apiKey, 'AIzaLegacyChunk');
+  assert.equal(legacyV2.shared.chunkApi.providerConfigs.openai.model, 'gpt-4.1-nano');
+
+  // 2) Switching providers in SettingsStore retains keys/models per provider without bleeding
+  const store = new SettingsStore('disney');
+  await store.updateAiSync({
+    provider: 'gemini',
+    apiKey: 'AIzaSync1',
+    model: 'gemini-3.5-transcribe',
+    modelExplicitlyChosen: true,
+  });
+  await store.updateAiSync({
+    provider: 'groq',
+    apiKey: 'gsk_sync_key',
+    model: 'whisper-large-v3-turbo',
+  });
+  assert.equal(store.get().aiSync.provider, 'groq');
+  assert.equal(store.get().aiSync.apiKey, 'gsk_sync_key');
+  assert.equal(store.get().aiSync.providerConfigs.gemini.apiKey, 'AIzaSync1');
+
+  // Switch back to Gemini without passing apiKey -> restores Gemini key cleanly (no Groq bleed!)
+  await store.updateAiSync({ provider: 'gemini' });
+  assert.equal(store.get().aiSync.provider, 'gemini');
+  assert.equal(store.get().aiSync.apiKey, 'AIzaSync1');
+  assert.equal(store.get().aiSync.providerConfigs.groq.apiKey, 'gsk_sync_key');
+
+  // 3) AI Chunk multi-provider retention + custom model ID support
+  await store.updateChunkApi({
+    provider: 'openrouter',
+    apiKey: 'sk-or-custom',
+    model: 'deepseek/deepseek-r1:free',
+  });
+  await store.updateChunkApi({
+    provider: 'anthropic',
+    apiKey: 'sk-ant-key',
+    model: 'claude-sonnet-4-5',
+  });
+  assert.equal(store.get().chunkApi.provider, 'anthropic');
+  assert.equal(store.get().chunkApi.apiKey, 'sk-ant-key');
+  assert.equal(store.get().chunkApi.model, 'claude-sonnet-4-5');
+
+  await store.updateChunkApi({ provider: 'openrouter' });
+  assert.equal(store.get().chunkApi.apiKey, 'sk-or-custom');
+  assert.equal(store.get().chunkApi.model, 'deepseek/deepseek-r1:free');
+});

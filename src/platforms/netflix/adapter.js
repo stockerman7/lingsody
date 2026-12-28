@@ -55,6 +55,7 @@ export class NetflixSubtitleAdapter {
     // Discovered tracks & caches for current episode generation
     this._tracks = [];
     this._trackById = new Map();
+    this._audioTrack = null;
     this._resolvedUrlByTrackId = new Map();
     this._subtitleTextCache = new Map();
 
@@ -305,6 +306,7 @@ export class NetflixSubtitleAdapter {
     this._lastSyncedMovieId = '';
     this._tracks = [];
     this._trackById.clear();
+    this._audioTrack = null;
     this._resolvedUrlByTrackId.clear();
     this._subtitleTextCache.clear();
     this._manualSyncOffset = 0;
@@ -367,6 +369,7 @@ export class NetflixSubtitleAdapter {
     return {
       generation: this._generation,
       tracks: this._tracks,
+      audioTrack: this._audioTrack ? { ...this._audioTrack } : null,
       manualSyncOffset: this._manualSyncOffset,
       aiSync: { ...this._aiSync },
       primary: this._publicSlotState('primary'),
@@ -558,10 +561,37 @@ export class NetflixSubtitleAdapter {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'tracks-data') {
       this._handleTracksData(msg);
+    } else if (msg.type === 'audio-track') {
+      this._handleAudioTrack(msg);
     } else if (msg.type === 'lazy-url-result') {
       this._handleLazyUrlResult(msg);
     } else if (msg.type === 'reset') {
       this.resetForEpisodeChange();
+    }
+  }
+
+  _updateAudioTrack(rawTrack) {
+    if (!rawTrack || typeof rawTrack !== 'object') return false;
+    const language = String(rawTrack.language || rawTrack.bcp47 || '').trim().toLowerCase();
+    const label = String(rawTrack.label || rawTrack.displayName || '').trim();
+    if (!language && !label) return false;
+    const prev = this._audioTrack;
+    if (prev && prev.language === language && prev.label === label) return false;
+    this._audioTrack = {
+      trackId: String(rawTrack.trackId || ''),
+      language,
+      label,
+    };
+    return true;
+  }
+
+  _handleAudioTrack(msg) {
+    const currentMovieId = extractWatchMovieId(this._getPathname());
+    if (currentMovieId && msg.movieId && String(msg.movieId) !== currentMovieId) {
+      return;
+    }
+    if (this._updateAudioTrack(msg.audioTrack)) {
+      this._notify();
     }
   }
 
@@ -602,6 +632,7 @@ export class NetflixSubtitleAdapter {
     this._lastSyncedLocation = (pending && pending.href) || this._getHref();
     this._lastSyncedMovieId = String(msg.movieId || currentMovieId || '');
 
+    const audioChanged = this._updateAudioTrack(msg.audioTrack);
     let addedCount = 0;
     for (const raw of incoming) {
       if (!raw || !raw.language) continue;
@@ -637,13 +668,15 @@ export class NetflixSubtitleAdapter {
       }
     }
 
-    if (addedCount > 0) {
-      this._log(`Discovered ${addedCount} Netflix subtitle tracks`, {
-        movieId: this._lastSyncedMovieId,
-        total: this._tracks.length,
-      });
-      this._selectAndLoadSlot('primary');
-      this._selectAndLoadSlot('secondary');
+    if (addedCount > 0 || audioChanged) {
+      if (addedCount > 0) {
+        this._log(`Discovered ${addedCount} Netflix subtitle tracks`, {
+          movieId: this._lastSyncedMovieId,
+          total: this._tracks.length,
+        });
+        this._selectAndLoadSlot('primary');
+        this._selectAndLoadSlot('secondary');
+      }
       this._notify();
     }
   }

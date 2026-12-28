@@ -312,6 +312,52 @@ function namespaceDisneyEpisodeId(rawKey) {
   return epId ? `disney:${epId}` : '';
 }
 
+function mergeLegacyGeminiApiKey(existingCfg, legacyCfg) {
+  const legacyKey = String(legacyCfg?.apiKey || '').trim();
+  if (!legacyKey) return null;
+
+  const prev = existingCfg && typeof existingCfg === 'object' ? existingCfg : {};
+  const activeProvider =
+    typeof prev.provider === 'string' && prev.provider.trim()
+      ? prev.provider.trim().toLowerCase()
+      : 'gemini';
+  const prevConfigs =
+    prev.providerConfigs && typeof prev.providerConfigs === 'object' ? prev.providerConfigs : null;
+  const prevGeminiEntry =
+    prevConfigs && prevConfigs.gemini && typeof prevConfigs.gemini === 'object'
+      ? prevConfigs.gemini
+      : null;
+
+  const existingGeminiKey = String(
+    prevGeminiEntry && typeof prevGeminiEntry.apiKey === 'string'
+      ? prevGeminiEntry.apiKey
+      : activeProvider === 'gemini'
+        ? prev.apiKey || ''
+        : ''
+  ).trim();
+
+  if (existingGeminiKey) return null;
+
+  const next = {
+    ...prev,
+    providerConfigs: {
+      ...(prevConfigs || {}),
+      gemini: {
+        ...(prevGeminiEntry || {}),
+        apiKey: legacyKey,
+      },
+    },
+  };
+
+  // Only mirror to top-level `apiKey` when Gemini is the active provider
+  // so legacy Gemini keys never bleed into another active provider (e.g. OpenAI/Claude/Groq/OpenRouter).
+  if (activeProvider === 'gemini') {
+    next.apiKey = legacyKey;
+  }
+
+  return next;
+}
+
 function mergeLegacyDisneySettings(v1Settings, existingV2Settings) {
   if (!v1Settings || typeof v1Settings !== 'object') return null;
   const converted = convertV1SettingsToV2(v1Settings);
@@ -327,7 +373,7 @@ function mergeLegacyDisneySettings(v1Settings, existingV2Settings) {
   }
 
   // Non-destructive merge when the user already started using Lingsody:
-  // preserve existing Lingsody choices; only seed missing Disney+ bucket and empty API keys.
+  // preserve existing Lingsody choices; only seed missing Disney+ bucket and empty Gemini API keys.
   const existingShared =
     existingV2Settings.shared && typeof existingV2Settings.shared === 'object'
       ? existingV2Settings.shared
@@ -346,27 +392,18 @@ function mergeLegacyDisneySettings(v1Settings, existingV2Settings) {
     changed = true;
   }
 
-  const legacyAiKey = String(converted.shared?.aiSync?.apiKey || '').trim();
-  const existingAiKey = String(existingShared.aiSync?.apiKey || '').trim();
-  if (legacyAiKey && !existingAiKey) {
-    nextShared.aiSync = {
-      ...(existingShared.aiSync && typeof existingShared.aiSync === 'object'
-        ? existingShared.aiSync
-        : {}),
-      apiKey: legacyAiKey,
-    };
+  const mergedAiSync = mergeLegacyGeminiApiKey(existingShared.aiSync, converted.shared?.aiSync);
+  if (mergedAiSync) {
+    nextShared.aiSync = mergedAiSync;
     changed = true;
   }
 
-  const legacyChunkKey = String(converted.shared?.chunkApi?.apiKey || '').trim();
-  const existingChunkKey = String(existingShared.chunkApi?.apiKey || '').trim();
-  if (legacyChunkKey && !existingChunkKey) {
-    nextShared.chunkApi = {
-      ...(existingShared.chunkApi && typeof existingShared.chunkApi === 'object'
-        ? existingShared.chunkApi
-        : {}),
-      apiKey: legacyChunkKey,
-    };
+  const mergedChunkApi = mergeLegacyGeminiApiKey(
+    existingShared.chunkApi,
+    converted.shared?.chunkApi
+  );
+  if (mergedChunkApi) {
+    nextShared.chunkApi = mergedChunkApi;
     changed = true;
   }
 

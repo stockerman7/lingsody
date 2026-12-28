@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { sanitizeSettingsV2 } from '../src/storage/settings.js';
+
 import {
   AI_SYNC_CACHE_STORAGE_KEY,
   extractEpisodeKey,
@@ -568,4 +570,82 @@ test('extractLegacyExportPayload accepts Language Player for Disney+ v1.3.8 { ok
   const res = await importLegacyDisneyPayload(extracted, area);
   assert.equal(res.imported, true);
   assert.deepEqual(area.store[V2_KEYS.BOOKMARKS][`disney:${uuid}`].keys, ['from-data-envelope']);
+});
+
+test('importLegacyDisneyPayload backfills providerConfigs.gemini without clobbering active non-Gemini provider in v1.5.0 settings', async () => {
+  // Pre-seed Lingsody v1.5.0 settings where providerConfigs already exists with empty gemini keys:
+  // - aiSync is on default Gemini with empty key (should backfill both top-level apiKey & providerConfigs.gemini.apiKey)
+  // - chunkApi is already configured on OpenAI (should backfill providerConfigs.gemini.apiKey ONLY, preserving active OpenAI key)
+  const initialV2 = sanitizeSettingsV2({
+    schemaVersion: 2,
+    shared: {
+      aiSync: {
+        provider: 'gemini',
+        apiKey: '',
+        model: 'gemini-3.5-transcribe',
+        providerConfigs: {
+          gemini: { apiKey: '', model: 'gemini-3.5-transcribe' },
+          openai: { apiKey: '', model: 'whisper-1' },
+          groq: { apiKey: '', model: 'whisper-large-v3-turbo' },
+        },
+      },
+      chunkApi: {
+        provider: 'openai',
+        apiKey: 'sk-active-openai',
+        model: 'gpt-4.1-nano',
+        providerConfigs: {
+          gemini: { apiKey: '', model: 'gemini-3.5-flash-lite' },
+          openai: { apiKey: 'sk-active-openai', model: 'gpt-4.1-nano' },
+          anthropic: { apiKey: '', model: 'claude-haiku-4-5' },
+          openrouter: { apiKey: '', model: 'google/gemini-2.5-flash-lite' },
+        },
+      },
+    },
+    platforms: {
+      netflix: { primary: { verticalPos: 12 } },
+    },
+  });
+
+  const area = createMemoryStorageArea({
+    [SCHEMA_VERSION_KEY]: 2,
+    [V2_KEYS.SETTINGS]: initialV2,
+  });
+
+  const legacyPayload = {
+    [V1_KEYS.SETTINGS]: {
+      aiSync: { enabled: false, apiKey: 'AIza-legacy-sync', model: 'gemini-3.6-flash' },
+      chunkApi: { apiKey: 'AIza-legacy-chunk', model: 'gemini-3.5-flash-lite' },
+      primary: { verticalPos: 14 },
+    },
+  };
+
+  const res = await importLegacyDisneyPayload(legacyPayload, area);
+  assert.equal(res.imported, true);
+  assert.equal(res.hadData, true);
+
+  // Re-run through sanitizeSettingsV2 (exactly as SettingsStore.load() does)
+  const sanitized = sanitizeSettingsV2(area.store[V2_KEYS.SETTINGS]);
+
+  // 1) Active Gemini AI Sync receives legacy key in both top-level and providerConfigs.gemini
+  assert.equal(sanitized.shared.aiSync.provider, 'gemini');
+  assert.equal(sanitized.shared.aiSync.apiKey, 'AIza-legacy-sync');
+  assert.equal(sanitized.shared.aiSync.providerConfigs.gemini.apiKey, 'AIza-legacy-sync');
+
+  // 2) Active OpenAI AI Chunk stays intact while providerConfigs.gemini receives legacy key
+  assert.equal(sanitized.shared.chunkApi.provider, 'openai');
+  assert.equal(sanitized.shared.chunkApi.apiKey, 'sk-active-openai');
+  assert.equal(sanitized.shared.chunkApi.providerConfigs.openai.apiKey, 'sk-active-openai');
+  assert.equal(sanitized.shared.chunkApi.providerConfigs.gemini.apiKey, 'AIza-legacy-chunk');
+
+  // 3) Re-importing with another legacy payload does NOT overwrite already-populated Gemini keys
+  const secondPayload = {
+    [V1_KEYS.SETTINGS]: {
+      aiSync: { apiKey: 'AIza-should-not-overwrite-sync' },
+      chunkApi: { apiKey: 'AIza-should-not-overwrite-chunk' },
+    },
+  };
+  await importLegacyDisneyPayload(secondPayload, area, { force: true });
+  const afterSecond = sanitizeSettingsV2(area.store[V2_KEYS.SETTINGS]);
+  assert.equal(afterSecond.shared.aiSync.providerConfigs.gemini.apiKey, 'AIza-legacy-sync');
+  assert.equal(afterSecond.shared.chunkApi.providerConfigs.gemini.apiKey, 'AIza-legacy-chunk');
 });

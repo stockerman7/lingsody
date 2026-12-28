@@ -161,6 +161,7 @@ export class DisneySubtitleAdapter {
     // Discovered tracks & raw payload caches
     this._tracks = [];
     this._trackById = new Map();
+    this._audioTrack = null;
     this._playlistCache = new Map();
     this._segmentCache = new Map();
 
@@ -293,6 +294,7 @@ export class DisneySubtitleAdapter {
     return {
       generation: this._generation,
       tracks: this._tracks,
+      audioTrack: this._audioTrack ? { ...this._audioTrack } : null,
       manualSyncOffset: this._manualSyncOffset,
       aiSync: { ...this._aiSync },
       primary: this._publicSlotState('primary'),
@@ -662,9 +664,37 @@ export class DisneySubtitleAdapter {
       this._handleReset(msg);
     } else if (msg.type === 'capture') {
       this._handleCapture(msg);
+    } else if (msg.type === 'audio-track') {
+      this._handleAudioTrack(msg);
     } else if (msg.type === 'fetch-result') {
       this._handleFetchResult(msg);
     }
+  }
+
+  _handleAudioTrack(msg) {
+    if (typeof msg.generation === 'number' && msg.generation !== this._generation) {
+      if (msg.generation > this._generation) {
+        this._handleReset({ generation: msg.generation });
+      } else {
+        return;
+      }
+    }
+    const raw = msg.audioTrack;
+    if (!raw || typeof raw !== 'object') return;
+    const language = String(raw.language || '').trim().toLowerCase();
+    const label = String(raw.label || '').trim();
+    const source = String(raw.source || '').trim();
+    if (!language && !label) return;
+    if (
+      this._audioTrack &&
+      this._audioTrack.language === language &&
+      this._audioTrack.label === label &&
+      this._audioTrack.source === source
+    ) {
+      return;
+    }
+    this._audioTrack = { language, label, source };
+    this._notify();
   }
 
   _onMessage(event) {
@@ -681,6 +711,7 @@ export class DisneySubtitleAdapter {
     this._generation = typeof msg.generation === 'number' ? msg.generation : this._generation + 1;
     this._tracks = [];
     this._trackById.clear();
+    this._audioTrack = null;
     this._playlistCache.clear();
     this._segmentCache.clear();
     this._masterNativeOffsets.clear();

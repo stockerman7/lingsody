@@ -43,6 +43,7 @@ export class DisneyClock {
       state: 'UNKNOWN',
       sampledAt: 0,
       hasSession: false,
+      audioTrack: null,
     };
 
     // stationaryPause guard against Hive timeline extrapolation while paused
@@ -404,6 +405,13 @@ export class DisneyClock {
       state: snapshot.state || prevSample.state,
       sampledAt: snapshot.sampledAt || this._now(),
       hasSession: Boolean(snapshot.hasSession || prevSample.hasSession),
+      audioTrack:
+        snapshot.audioTrack && typeof snapshot.audioTrack === 'object'
+          ? {
+              language: String(snapshot.audioTrack.language || '').trim().toLowerCase(),
+              label: String(snapshot.audioTrack.label || '').trim(),
+            }
+          : prevSample.audioTrack,
     };
 
     if (this._activeSeek && this._activeSeek.accepted) {

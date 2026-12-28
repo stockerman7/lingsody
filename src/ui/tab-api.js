@@ -1,18 +1,28 @@
 // [API] Tab — Fixed top 2-column segmented subtabs ([ • AI Sync | • AI Chunk ])
-// with independent Gemini API key & model configs, external API key link,
-// eye masking toggle, AI Chunk preprocessing/search-tab/cache/filter controls,
-// auto-save before Continue/Reanalyze, dynamic platform placeholder, and guidance boxes.
+// with multi-provider selector (Gemini default free tier, OpenAI, Groq for Sync;
+// Gemini, OpenAI, Anthropic Claude, OpenRouter for Chunk), per-provider key/model retention,
+// dynamic Get API Key console links, inline zero-layout-shift "Use Sync Key" button,
+// Custom model ID escape hatch, optional_host_permissions check, eye masking toggle,
+// and AI Chunk preprocessing/search-tab/cache/filter controls.
 
 import {
+  CUSTOM_MODEL_VALUE,
+  DEFAULT_AI_SYNC_PROVIDER,
+  DEFAULT_CHUNK_PROVIDER,
+  findModelMeta,
+  getDefaultModelForProvider,
+  getModelsForProvider,
+  getProviderMeta,
+  getProvidersForFeature,
+  isPresetModel,
+  normalizeProviderId,
+} from '../core/ai-providers.js';
+import {
   CHUNK_CATEGORY_KEYS,
-  CHUNK_MODELS,
   DEFAULT_CHUNK_FILTER,
-  GEMINI_MODELS,
   sanitizeChunkFilter,
 } from '../storage/settings.js';
 import { t } from '../core/i18n.js';
-
-const AI_STUDIO_KEY_URL = 'https://aistudio.google.com/apikey';
 
 function formatDelta001(n) {
   const rounded = Math.round(Number(n || 0) * 100) / 100;
@@ -87,13 +97,14 @@ function createExternalLinkIconSvg() {
   return svg;
 }
 
-function createKeyIssueLink() {
+function createKeyIssueLink(providerMeta) {
+  const meta = providerMeta || getProviderMeta('gemini');
   const link = document.createElement('a');
   link.className = 'dlp-api-key-link';
-  link.href = AI_STUDIO_KEY_URL;
+  link.href = meta.keyUrl;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  link.title = t('apiGetKeyTitle', undefined, 'Get a Gemini API key in Google AI Studio');
+  link.title = t('apiGetKeyTitleProvider', [meta.displayName], `Get an API key for ${meta.displayName}`);
   const text = document.createElement('span');
   text.textContent = t('apiGetKeyLink', undefined, 'Get API Key');
   link.append(text, createExternalLinkIconSvg());
@@ -139,6 +150,7 @@ export class ApiTab {
   constructor({
     platformDisplayName = 'streaming',
     onSaveApiConfig,
+    onEnsurePermission,
     onTestConnection,
     onRunAiSync,
     onSaveChunkConfig,
@@ -151,6 +163,7 @@ export class ApiTab {
   }) {
     this._platformDisplayName = String(platformDisplayName || 'streaming').trim() || 'streaming';
     this._onSaveApiConfig = onSaveApiConfig;
+    this._onEnsurePermission = onEnsurePermission || null;
     this._onTestConnection = onTestConnection;
     this._onRunAiSync = onRunAiSync;
     this._onSaveChunkConfig = onSaveChunkConfig || onSaveChunkApiConfig || null;
@@ -170,10 +183,18 @@ export class ApiTab {
     this._subtabs = {};
     this._panes = {};
 
+    this._latestSettings = null;
+
+    this._selectedSyncProvider = DEFAULT_AI_SYNC_PROVIDER;
+    this._lastSavedSyncProvider = DEFAULT_AI_SYNC_PROVIDER;
     this._lastSavedKey = '';
-    this._lastSavedModel = GEMINI_MODELS[0].id;
+    this._lastSavedModel = getDefaultModelForProvider('sync', DEFAULT_AI_SYNC_PROVIDER);
+
+    this._selectedChunkProvider = DEFAULT_CHUNK_PROVIDER;
+    this._lastSavedChunkProvider = DEFAULT_CHUNK_PROVIDER;
     this._lastSavedChunkKey = '';
-    this._lastSavedChunkModel = CHUNK_MODELS[0].id;
+    this._lastSavedChunkModel = getDefaultModelForProvider('chunk', DEFAULT_CHUNK_PROVIDER);
+
     this._testingSync = false;
     this._testingChunk = false;
     this._runningSync = false;
@@ -249,7 +270,7 @@ export class ApiTab {
       this._aiTipHowBodyNode.nodeValue = t(
         'apiAiTipHowBody',
         [this._platformDisplayName],
-        'Samples 8.5 seconds of $PLATFORM$ tab audio without interruption and combines Gemini audio analysis with 300–3400Hz voice energy onset detection (10ms) to align subtitle timing.'
+        'Samples 8.5 seconds of $PLATFORM$ tab audio without interruption and combines AI audio analysis with 300–3400Hz voice energy onset detection (10ms) to align subtitle timing.'
       );
     }
   }
@@ -275,20 +296,84 @@ export class ApiTab {
     }
   }
 
-  _buildApiKeyField({ onToggleVisibility } = {}) {
+  _buildProviderField(feature, onChange) {
+    const field = document.createElement('div');
+    field.className = 'dlp-field';
+
+    const labelRow = document.createElement('div');
+    labelRow.className = 'dlp-field-row';
+    const label = document.createElement('span');
+    label.className = 'dlp-field-label';
+    label.textContent = t('apiProviderLabel', undefined, 'Provider');
+
+    const badge = document.createElement('span');
+    badge.className = 'dlp-api-provider-badge is-free';
+
+    labelRow.append(label, badge);
+
+    const select = document.createElement('select');
+    select.className = 'dlp-select';
+    for (const meta of getProvidersForFeature(feature)) {
+      const opt = document.createElement('option');
+      opt.value = meta.id;
+      opt.textContent = feature === 'sync' ? meta.syncLabel : meta.chunkLabel;
+      select.appendChild(opt);
+    }
+    select.addEventListener('change', () => onChange(select.value));
+
+    field.append(labelRow, select);
+    return { field, select, badge };
+  }
+
+  _updateProviderBadge(badgeEl, providerId) {
+    const meta = getProviderMeta(providerId);
+    badgeEl.textContent = meta.badgeLabel;
+    badgeEl.className = `dlp-api-provider-badge is-${meta.badgeType}`;
+  }
+
+  _buildApiKeyField({ allowSyncKeyImport = false, onImportSyncKey = null, onInput = null } = {}) {
     const keyField = document.createElement('div');
     keyField.className = 'dlp-field';
 
     const keyLabelRow = document.createElement('div');
-    keyLabelRow.className = 'dlp-field-row dlp-field-row-inline';
+    keyLabelRow.className = 'dlp-field-row dlp-field-row-inline dlp-api-key-header';
     const keyLabel = document.createElement('span');
     keyLabel.className = 'dlp-field-label';
-    keyLabel.textContent = t('apiKeyLabel', undefined, 'Gemini API Key');
+    keyLabel.textContent = t('apiKeyShortLabel', undefined, 'API Key');
     const keyStateVal = document.createElement('span');
     keyStateVal.className = 'dlp-field-val';
     keyStateVal.textContent = t('apiKeyUnset', undefined, 'Not set');
-    const issueLink = createKeyIssueLink();
-    keyLabelRow.append(keyLabel, keyStateVal, issueLink);
+
+    // Right-aligned inline action group on the exact same baseline as "Get API Key ↗" (0px vertical shift)
+    const actionsGroup = document.createElement('div');
+    actionsGroup.className = 'dlp-api-key-actions';
+
+    let importBtn = null;
+    let actionSep = null;
+    if (allowSyncKeyImport) {
+      importBtn = document.createElement('button');
+      importBtn.type = 'button';
+      importBtn.className = 'dlp-api-import-btn';
+      importBtn.textContent = t('apiUseSyncKeyBtn', undefined, 'Use Sync Key');
+      importBtn.title = t('apiUseSyncKeyTitle', undefined, 'Copy the saved API key from AI Sync');
+      importBtn.hidden = true;
+      importBtn.addEventListener('click', () => {
+        if (onImportSyncKey) onImportSyncKey();
+      });
+
+      actionSep = document.createElement('span');
+      actionSep.className = 'dlp-api-action-sep';
+      actionSep.setAttribute('aria-hidden', 'true');
+      actionSep.textContent = '·';
+      actionSep.hidden = true;
+
+      actionsGroup.append(importBtn, actionSep);
+    }
+
+    const issueLink = createKeyIssueLink(getProviderMeta('gemini'));
+    actionsGroup.appendChild(issueLink);
+
+    keyLabelRow.append(keyLabel, keyStateVal, actionsGroup);
 
     const keyInputRow = document.createElement('div');
     keyInputRow.className = 'dlp-api-input-row';
@@ -298,6 +383,9 @@ export class ApiTab {
     keyInput.placeholder = 'AIzaSy...';
     keyInput.autocomplete = 'off';
     keyInput.spellcheck = false;
+    if (onInput) {
+      keyInput.addEventListener('input', () => onInput(keyInput.value));
+    }
 
     const eyeBtn = document.createElement('button');
     eyeBtn.type = 'button';
@@ -318,13 +406,194 @@ export class ApiTab {
       const nextVisible = keyInput.type === 'password';
       keyInput.type = nextVisible ? 'text' : 'password';
       renderEyeBtn(nextVisible);
-      if (onToggleVisibility) onToggleVisibility(nextVisible);
     });
 
     keyInputRow.append(keyInput, eyeBtn);
     keyField.append(keyLabelRow, keyInputRow);
 
-    return { keyField, keyStateVal, keyInput, eyeBtn };
+    return { keyField, keyStateVal, keyInput, eyeBtn, issueLink, importBtn, actionSep };
+  }
+
+  _updateKeyFieldForProvider(parts, providerId, savedKeyForProvider) {
+    const meta = getProviderMeta(providerId);
+    parts.keyInput.placeholder = meta.keyPlaceholder;
+    parts.issueLink.href = meta.keyUrl;
+    parts.issueLink.title = t(
+      'apiGetKeyTitleProvider',
+      [meta.displayName],
+      `Get an API key for ${meta.displayName}`
+    );
+    parts.keyStateVal.textContent = savedKeyForProvider
+      ? t('apiKeySaved', undefined, 'Saved')
+      : t('apiKeyUnset', undefined, 'Not set');
+  }
+
+  _populateModelOptions(selectEl, feature, providerId, selectedModel) {
+    const models = getModelsForProvider(feature, providerId);
+    selectEl.textContent = '';
+
+    for (const m of models) {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.label;
+      selectEl.appendChild(opt);
+    }
+
+    const customOpt = document.createElement('option');
+    customOpt.value = CUSTOM_MODEL_VALUE;
+    customOpt.textContent = t('apiModelCustomOption', undefined, 'Custom model ID…');
+    selectEl.appendChild(customOpt);
+
+    const cleanModel = String(selectedModel || '').trim() || getDefaultModelForProvider(feature, providerId);
+    if (isPresetModel(feature, providerId, cleanModel)) {
+      selectEl.value = cleanModel;
+      return { isCustom: false, customValue: '' };
+    }
+    selectEl.value = CUSTOM_MODEL_VALUE;
+    return { isCustom: true, customValue: cleanModel };
+  }
+
+  _updateModelMetaUi(feature, providerId, selectEl, customInputEl, descEl) {
+    const meta = getProviderMeta(providerId);
+    const isCustom = selectEl.value === CUSTOM_MODEL_VALUE;
+    customInputEl.hidden = !isCustom;
+    customInputEl.placeholder =
+      feature === 'sync'
+        ? meta.customModelPlaceholderSync || 'model-id'
+        : meta.customModelPlaceholderChunk || 'model-id';
+
+    if (isCustom) {
+      descEl.textContent = t(
+        'apiModelCustomDesc',
+        [meta.displayName],
+        `Enter any supported ${meta.displayName} model ID directly.`
+      );
+      return;
+    }
+
+    const found = findModelMeta(feature, providerId, selectEl.value);
+    descEl.textContent = found ? found.description : '';
+  }
+
+  _getSavedProviderEntry(feature, providerId) {
+    const cfg = feature === 'sync' ? this._latestSettings?.aiSync : this._latestSettings?.chunkApi;
+    const pid = normalizeProviderId(feature, providerId);
+    const entry = cfg?.providerConfigs?.[pid];
+    if (entry && typeof entry === 'object') {
+      return {
+        apiKey: typeof entry.apiKey === 'string' ? entry.apiKey : '',
+        model: typeof entry.model === 'string' && entry.model ? entry.model : getDefaultModelForProvider(feature, pid),
+      };
+    }
+    if (cfg && normalizeProviderId(feature, cfg.provider) === pid) {
+      return {
+        apiKey: typeof cfg.apiKey === 'string' ? cfg.apiKey : '',
+        model: typeof cfg.model === 'string' && cfg.model ? cfg.model : getDefaultModelForProvider(feature, pid),
+      };
+    }
+    return {
+      apiKey: '',
+      model: getDefaultModelForProvider(feature, pid),
+    };
+  }
+
+  _refreshChunkImportBtnVisibility() {
+    if (!this._chunkKeyParts?.importBtn || !this._chunkKeyParts?.actionSep) return;
+    const chunkProvider = this._selectedChunkProvider;
+    const syncEntry = this._getSavedProviderEntry('sync', chunkProvider);
+    const syncSupportsSameProvider =
+      chunkProvider === 'gemini' || chunkProvider === 'openai';
+    const currentInput = this._chunkKeyInput ? this._chunkKeyInput.value.trim() : '';
+    const canImport = Boolean(syncSupportsSameProvider && syncEntry.apiKey && !currentInput);
+
+    this._chunkKeyParts.importBtn.hidden = !canImport;
+    this._chunkKeyParts.actionSep.hidden = !canImport;
+  }
+
+  _handleImportSyncKey() {
+    const chunkProvider = this._selectedChunkProvider;
+    const syncEntry = this._getSavedProviderEntry('sync', chunkProvider);
+    if (!syncEntry.apiKey) return;
+    this._chunkKeyInput.value = syncEntry.apiKey;
+    this._refreshChunkImportBtnVisibility();
+    const meta = getProviderMeta(chunkProvider);
+    this.showChunkNotice(
+      t(
+        'apiFeedbackImportedSyncKey',
+        [meta.shortName],
+        `Copied ${meta.shortName} key from AI Sync. Click Save to apply.`
+      ),
+      'ok'
+    );
+  }
+
+  _applySyncProviderSelection(providerId, { loadSaved = true } = {}) {
+    const pid = normalizeProviderId('sync', providerId);
+    this._selectedSyncProvider = pid;
+    this._syncProviderSelect.value = pid;
+    this._updateProviderBadge(this._syncProviderBadge, pid);
+
+    const saved = this._getSavedProviderEntry('sync', pid);
+    if (loadSaved) {
+      this._keyInput.value = saved.apiKey;
+      const modelRes = this._populateModelOptions(this._modelSelect, 'sync', pid, saved.model);
+      this._syncCustomModelInput.value = modelRes.customValue;
+    } else {
+      const currentModel = this._getEffectiveSyncModel() || saved.model;
+      const modelRes = this._populateModelOptions(this._modelSelect, 'sync', pid, currentModel);
+      this._syncCustomModelInput.value = modelRes.customValue;
+    }
+
+    this._updateKeyFieldForProvider(this._syncKeyParts, pid, saved.apiKey);
+    this._updateModelMetaUi(
+      'sync',
+      pid,
+      this._modelSelect,
+      this._syncCustomModelInput,
+      this._modelDesc
+    );
+  }
+
+  _applyChunkProviderSelection(providerId, { loadSaved = true } = {}) {
+    const pid = normalizeProviderId('chunk', providerId);
+    this._selectedChunkProvider = pid;
+    this._chunkProviderSelect.value = pid;
+    this._updateProviderBadge(this._chunkProviderBadge, pid);
+
+    const saved = this._getSavedProviderEntry('chunk', pid);
+    if (loadSaved) {
+      this._chunkKeyInput.value = saved.apiKey;
+      const modelRes = this._populateModelOptions(this._chunkModelSelect, 'chunk', pid, saved.model);
+      this._chunkCustomModelInput.value = modelRes.customValue;
+    } else {
+      const currentModel = this._getEffectiveChunkModel() || saved.model;
+      const modelRes = this._populateModelOptions(this._chunkModelSelect, 'chunk', pid, currentModel);
+      this._chunkCustomModelInput.value = modelRes.customValue;
+    }
+
+    this._updateKeyFieldForProvider(this._chunkKeyParts, pid, saved.apiKey);
+    this._updateModelMetaUi(
+      'chunk',
+      pid,
+      this._chunkModelSelect,
+      this._chunkCustomModelInput,
+      this._chunkModelDesc
+    );
+    this._refreshChunkImportBtnVisibility();
+  }
+
+  _getEffectiveSyncModel() {
+    if (this._modelSelect.value === CUSTOM_MODEL_VALUE) {
+      return this._syncCustomModelInput.value.trim();
+    }
+    return this._modelSelect.value;
+  }
+
+  _getEffectiveChunkModel() {
+    if (this._chunkModelSelect.value === CUSTOM_MODEL_VALUE) {
+      return this._chunkCustomModelInput.value.trim();
+    }
+    return this._chunkModelSelect.value;
   }
 
   _buildSyncPane() {
@@ -347,9 +616,15 @@ export class ApiTab {
     titleWrap.append(titleText, tag);
     cardHeader.appendChild(titleWrap);
 
-    const keyParts = this._buildApiKeyField({});
-    this._keyStateVal = keyParts.keyStateVal;
-    this._keyInput = keyParts.keyInput;
+    const providerParts = this._buildProviderField('sync', (nextProvider) => {
+      this._applySyncProviderSelection(nextProvider, { loadSaved: true });
+    });
+    this._syncProviderSelect = providerParts.select;
+    this._syncProviderBadge = providerParts.badge;
+
+    this._syncKeyParts = this._buildApiKeyField({});
+    this._keyStateVal = this._syncKeyParts.keyStateVal;
+    this._keyInput = this._syncKeyParts.keyInput;
 
     const modelField = document.createElement('div');
     modelField.className = 'dlp-field';
@@ -362,22 +637,31 @@ export class ApiTab {
 
     this._modelSelect = document.createElement('select');
     this._modelSelect.className = 'dlp-select';
-    for (const m of GEMINI_MODELS) {
-      const opt = document.createElement('option');
-      opt.value = m.id;
-      opt.textContent = m.label;
-      this._modelSelect.appendChild(opt);
-    }
+
+    this._syncCustomModelInput = document.createElement('input');
+    this._syncCustomModelInput.type = 'text';
+    this._syncCustomModelInput.className = 'dlp-hex-input dlp-api-custom-model';
+    this._syncCustomModelInput.autocomplete = 'off';
+    this._syncCustomModelInput.spellcheck = false;
+    this._syncCustomModelInput.hidden = true;
 
     this._modelDesc = document.createElement('div');
     this._modelDesc.className = 'dlp-api-desc';
-    this._modelDesc.textContent = GEMINI_MODELS[0].description;
 
     this._modelSelect.addEventListener('change', () => {
-      this._updateSyncModelDescription(this._modelSelect.value);
+      this._updateModelMetaUi(
+        'sync',
+        this._selectedSyncProvider,
+        this._modelSelect,
+        this._syncCustomModelInput,
+        this._modelDesc
+      );
+      if (this._modelSelect.value === CUSTOM_MODEL_VALUE) {
+        this._syncCustomModelInput.focus();
+      }
     });
 
-    modelField.append(modelLabelRow, this._modelSelect, this._modelDesc);
+    modelField.append(modelLabelRow, this._modelSelect, this._syncCustomModelInput, this._modelDesc);
 
     const btnRow = document.createElement('div');
     btnRow.className = 'dlp-hotkey-actions';
@@ -399,7 +683,16 @@ export class ApiTab {
     this._feedbackEl = document.createElement('div');
     this._feedbackEl.className = 'dlp-api-feedback';
 
-    apiCard.append(cardHeader, keyParts.keyField, modelField, btnRow, this._feedbackEl);
+    apiCard.append(
+      cardHeader,
+      providerParts.field,
+      this._syncKeyParts.keyField,
+      modelField,
+      btnRow,
+      this._feedbackEl
+    );
+
+    this._applySyncProviderSelection(DEFAULT_AI_SYNC_PROVIDER, { loadSaved: true });
 
     // Card 2: AI Auto-Sync Status
     const syncCard = document.createElement('section');
@@ -436,20 +729,29 @@ export class ApiTab {
       t(
         'apiAiTipHowBody',
         [this._platformDisplayName],
-        'Samples 8.5 seconds of $PLATFORM$ tab audio without interruption and combines Gemini audio analysis with 300–3400Hz voice energy onset detection (10ms) to align subtitle timing.'
+        'Samples 8.5 seconds of $PLATFORM$ tab audio without interruption and combines AI audio analysis with 300–3400Hz voice energy onset detection (10ms) to align subtitle timing.'
       )
     );
     this._aiTipHowBodyNode = howTip.bodyNode;
+
+    const customModelTip = createTipParagraph(
+      t('apiAiTipCustomModelTitle', undefined, 'Custom model ID: '),
+      t(
+        'apiAiTipCustomModelBody',
+        undefined,
+        'Supports audio/speech-to-text (STT) model IDs only (e.g. whisper-large-v3-turbo, whisper-1). Text-only models (such as llama-* or gpt-oss-*) cannot align audio—use Custom model ID only for newly released speech models.'
+      )
+    );
 
     const secTip = createTipParagraph(
       t('apiAiTipSecTitle', undefined, 'Privacy: '),
       t(
         'apiAiTipSecBody',
         undefined,
-        "Your API key stays strictly in local browser storage (chrome.storage.local) and is sent only to Google's official Gemini API."
+        'Your API keys stay strictly in local browser storage (chrome.storage.local) and are sent only to the official API of your chosen provider.'
       )
     );
-    tip.append(howTip.p, secTip.p);
+    tip.append(howTip.p, customModelTip.p, secTip.p);
 
     list.append(apiCard, syncCard, tip);
     return list;
@@ -475,9 +777,19 @@ export class ApiTab {
     titleWrap.append(titleText, tag);
     header.appendChild(titleWrap);
 
-    const keyParts = this._buildApiKeyField({});
-    this._chunkKeyStateVal = keyParts.keyStateVal;
-    this._chunkKeyInput = keyParts.keyInput;
+    const providerParts = this._buildProviderField('chunk', (nextProvider) => {
+      this._applyChunkProviderSelection(nextProvider, { loadSaved: true });
+    });
+    this._chunkProviderSelect = providerParts.select;
+    this._chunkProviderBadge = providerParts.badge;
+
+    this._chunkKeyParts = this._buildApiKeyField({
+      allowSyncKeyImport: true,
+      onImportSyncKey: () => this._handleImportSyncKey(),
+      onInput: () => this._refreshChunkImportBtnVisibility(),
+    });
+    this._chunkKeyStateVal = this._chunkKeyParts.keyStateVal;
+    this._chunkKeyInput = this._chunkKeyParts.keyInput;
 
     const modelField = document.createElement('div');
     modelField.className = 'dlp-field';
@@ -490,22 +802,36 @@ export class ApiTab {
 
     this._chunkModelSelect = document.createElement('select');
     this._chunkModelSelect.className = 'dlp-select';
-    for (const m of CHUNK_MODELS) {
-      const opt = document.createElement('option');
-      opt.value = m.id;
-      opt.textContent = m.label;
-      this._chunkModelSelect.appendChild(opt);
-    }
+
+    this._chunkCustomModelInput = document.createElement('input');
+    this._chunkCustomModelInput.type = 'text';
+    this._chunkCustomModelInput.className = 'dlp-hex-input dlp-api-custom-model';
+    this._chunkCustomModelInput.autocomplete = 'off';
+    this._chunkCustomModelInput.spellcheck = false;
+    this._chunkCustomModelInput.hidden = true;
 
     this._chunkModelDesc = document.createElement('div');
     this._chunkModelDesc.className = 'dlp-api-desc';
-    this._chunkModelDesc.textContent = CHUNK_MODELS[0].description;
 
     this._chunkModelSelect.addEventListener('change', () => {
-      this._updateChunkModelDescription(this._chunkModelSelect.value);
+      this._updateModelMetaUi(
+        'chunk',
+        this._selectedChunkProvider,
+        this._chunkModelSelect,
+        this._chunkCustomModelInput,
+        this._chunkModelDesc
+      );
+      if (this._chunkModelSelect.value === CUSTOM_MODEL_VALUE) {
+        this._chunkCustomModelInput.focus();
+      }
     });
 
-    modelField.append(modelLabelRow, this._chunkModelSelect, this._chunkModelDesc);
+    modelField.append(
+      modelLabelRow,
+      this._chunkModelSelect,
+      this._chunkCustomModelInput,
+      this._chunkModelDesc
+    );
 
     const btnRow = document.createElement('div');
     btnRow.className = 'dlp-hotkey-actions';
@@ -527,7 +853,16 @@ export class ApiTab {
     this._chunkFeedbackEl = document.createElement('div');
     this._chunkFeedbackEl.className = 'dlp-api-feedback';
 
-    chunkCard.append(header, keyParts.keyField, modelField, btnRow, this._chunkFeedbackEl);
+    chunkCard.append(
+      header,
+      providerParts.field,
+      this._chunkKeyParts.keyField,
+      modelField,
+      btnRow,
+      this._chunkFeedbackEl
+    );
+
+    this._applyChunkProviderSelection(DEFAULT_CHUNK_PROVIDER, { loadSaved: true });
 
     // Card 2: Pre-Analysis & Search Tab Options
     const optCard = document.createElement('section');
@@ -540,7 +875,6 @@ export class ApiTab {
     optTitle.textContent = t('apiChunkOptCardTitle', undefined, 'Pre-Analysis & Search Tab Options');
     optHeader.appendChild(optTitle);
 
-    // Checkbox 1: Auto-analyze new chunks (off: cached chunks only)
     const checkRow = document.createElement('label');
     checkRow.className = 'dlp-check-row';
     this._autoPreprocessCheck = document.createElement('input');
@@ -559,7 +893,6 @@ export class ApiTab {
     );
     checkRow.append(this._autoPreprocessCheck, checkLabel);
 
-    // Checkbox 2: Ask before reusing cached chunks on rewatch
     const promptRow = document.createElement('label');
     promptRow.className = 'dlp-check-row';
     this._promptOnCachedCheck = document.createElement('input');
@@ -578,7 +911,6 @@ export class ApiTab {
     );
     promptRow.append(this._promptOnCachedCheck, promptLabel);
 
-    // 3 action buttons (placed ABOVE search tab mode): full-width primary + 2-column row
     const actionsStack = document.createElement('div');
     actionsStack.className = 'dlp-chunk-actions-stack';
 
@@ -609,7 +941,6 @@ export class ApiTab {
     this._cacheFeedbackEl = document.createElement('div');
     this._cacheFeedbackEl.className = 'dlp-api-feedback';
 
-    // Search tab mode 2-way segmented toggle (below action buttons)
     const tabModeField = document.createElement('div');
     tabModeField.className = 'dlp-field';
     const tabModeLabelRow = document.createElement('div');
@@ -649,7 +980,7 @@ export class ApiTab {
       tabModeField
     );
 
-    // Card 3: Chunk Display Filter (independent card directly above guidance tip box)
+    // Card 3: Chunk Display Filter
     const filterCard = document.createElement('section');
     filterCard.className = 'dlp-card';
 
@@ -684,7 +1015,6 @@ export class ApiTab {
       presetSeg.appendChild(btn);
     }
 
-    // Collapsible category details accordion (default collapsed)
     this._filterAccordionBtn = document.createElement('button');
     this._filterAccordionBtn.type = 'button';
     this._filterAccordionBtn.className = 'dlp-filter-accordion-btn';
@@ -799,7 +1129,15 @@ export class ApiTab {
         t(
           'apiChunkTipFallbackBody',
           undefined,
-          'The Chunk API key is stored separately from AI Sync. Without a key or when quota is reached, a built-in phrasal verb & idiom dictionary keeps Chunk Mode working.'
+          'The Chunk API key is stored separately per provider from AI Sync. Without a key or when quota is reached, a built-in phrasal verb & idiom dictionary keeps Chunk Mode working.'
+        )
+      ).p,
+      createTipParagraph(
+        t('apiChunkTipCustomModelTitle', undefined, 'Custom model ID: '),
+        t(
+          'apiChunkTipCustomModelBody',
+          undefined,
+          'Enter any text model ID slug supported by your selected provider (e.g. gpt-5-mini, deepseek/deepseek-r1:free) to use newly released models without updating. Audio-only models (such as whisper-*) are not compatible.'
         )
       ).p,
       createTipParagraph(
@@ -815,16 +1153,6 @@ export class ApiTab {
 
     list.append(chunkCard, optCard, filterCard, tip);
     return list;
-  }
-
-  _updateSyncModelDescription(modelId) {
-    const found = GEMINI_MODELS.find((m) => m.id === modelId);
-    this._modelDesc.textContent = found ? found.description : '';
-  }
-
-  _updateChunkModelDescription(modelId) {
-    const found = CHUNK_MODELS.find((m) => m.id === modelId);
-    this._chunkModelDesc.textContent = found ? found.description : '';
   }
 
   showNotice(message, variant = 'info') {
@@ -843,25 +1171,60 @@ export class ApiTab {
     this._cacheFeedbackEl.className = `dlp-api-feedback is-visible is-${variant}`;
   }
 
+  async _ensurePermissionFor(providerId) {
+    if (!this._onEnsurePermission) return { ok: true };
+    return this._onEnsurePermission(providerId);
+  }
+
   async _autoSaveUnsavedChunkConfig() {
-    const selectedModel = this._chunkModelSelect.value;
+    const provider = this._selectedChunkProvider;
+    const selectedModel = this._getEffectiveChunkModel();
     const enteredKey = this._chunkKeyInput.value.trim();
+    if (!selectedModel) return;
     if (
       this._onSaveChunkConfig &&
-      (selectedModel !== this._lastSavedChunkModel || enteredKey !== this._lastSavedChunkKey)
+      (provider !== this._lastSavedChunkProvider ||
+        selectedModel !== this._lastSavedChunkModel ||
+        enteredKey !== this._lastSavedChunkKey)
     ) {
-      await this._onSaveChunkConfig({ apiKey: enteredKey, model: selectedModel });
+      if (enteredKey) {
+        const perm = await this._ensurePermissionFor(provider);
+        if (!perm || !perm.ok) return;
+      }
+      await this._onSaveChunkConfig({ provider, apiKey: enteredKey, model: selectedModel });
+      this._lastSavedChunkProvider = provider;
       this._lastSavedChunkModel = selectedModel;
       this._lastSavedChunkKey = enteredKey;
     }
   }
 
   async _handleSaveSync() {
+    const provider = this._selectedSyncProvider;
     const apiKey = this._keyInput.value.trim();
-    const model = this._modelSelect.value;
-    if (this._onSaveApiConfig) {
-      await this._onSaveApiConfig({ apiKey, model });
+    const model = this._getEffectiveSyncModel();
+    if (!model) {
+      this.showNotice(
+        t('apiFeedbackEnterCustomModel', undefined, 'Please enter a custom model ID.'),
+        'error'
+      );
+      return;
     }
+
+    if (apiKey) {
+      const perm = await this._ensurePermissionFor(provider);
+      if (!perm || !perm.ok) {
+        this.showNotice(
+          perm?.error || t('apiErrPermissionDeniedGeneric', undefined, 'Host permission is required for this provider.'),
+          'error'
+        );
+        return;
+      }
+    }
+
+    if (this._onSaveApiConfig) {
+      await this._onSaveApiConfig({ provider, apiKey, model });
+    }
+    this._lastSavedSyncProvider = provider;
     this._lastSavedKey = apiKey;
     this._lastSavedModel = model;
     this.showNotice(
@@ -874,11 +1237,29 @@ export class ApiTab {
 
   async _handleTestSync() {
     if (this._testingSync) return;
+    const provider = this._selectedSyncProvider;
+    const meta = getProviderMeta(provider);
     const apiKey = this._keyInput.value.trim();
-    const model = this._modelSelect.value;
+    const model = this._getEffectiveSyncModel();
     if (!apiKey) {
       this.showNotice(
-        t('apiFeedbackEnterKey', undefined, 'Please enter your Gemini API key first.'),
+        t('apiFeedbackEnterKey', undefined, 'Please enter your API key first.'),
+        'error'
+      );
+      return;
+    }
+    if (!model) {
+      this.showNotice(
+        t('apiFeedbackEnterCustomModel', undefined, 'Please enter a custom model ID.'),
+        'error'
+      );
+      return;
+    }
+
+    const perm = await this._ensurePermissionFor(provider);
+    if (!perm || !perm.ok) {
+      this.showNotice(
+        perm?.error || t('apiErrPermissionDeniedGeneric', undefined, 'Host permission is required for this provider.'),
         'error'
       );
       return;
@@ -887,13 +1268,14 @@ export class ApiTab {
     this._testingSync = true;
     this._testBtn.disabled = true;
     this._testBtn.textContent = t('apiBtnTesting', undefined, 'Testing…');
-    this.showNotice(t('apiFeedbackTesting', [model], 'Checking connection to $1…'), 'info');
+    const displayTarget = `${meta.shortName} · ${model}`;
+    this.showNotice(t('apiFeedbackTesting', [displayTarget], 'Checking connection to $1…'), 'info');
 
     try {
-      const res = await this._onTestConnection({ apiKey, model });
+      const res = await this._onTestConnection({ provider, feature: 'sync', apiKey, model });
       if (res && res.ok) {
         this.showNotice(
-          t('apiFeedbackTestOk', [res.model, String(res.latencyMs)], 'Connected · $1 ($2ms)'),
+          t('apiFeedbackTestOk', [`${meta.shortName} · ${res.model || model}`, String(res.latencyMs)], 'Connected · $1 ($2ms)'),
           'ok'
         );
       } else {
@@ -911,20 +1293,34 @@ export class ApiTab {
 
   async _handleRunNow() {
     if (this._runningSync) return;
+    const provider = this._selectedSyncProvider;
     const apiKey = this._keyInput.value.trim();
-    const model = this._modelSelect.value;
+    const model = this._getEffectiveSyncModel();
 
     if (!apiKey) {
       this.showNotice(
-        t('apiFeedbackEnterAndSaveKey', undefined, 'Please enter and save your Gemini API key first.'),
+        t('apiFeedbackEnterAndSaveKey', undefined, 'Please enter and save your API key first.'),
+        'error'
+      );
+      return;
+    }
+    if (!model) {
+      this.showNotice(
+        t('apiFeedbackEnterCustomModel', undefined, 'Please enter a custom model ID.'),
         'error'
       );
       return;
     }
 
     // Fire-and-forget save BEFORE calling _onRunAiSync synchronously so getDisplayMedia keeps user gesture
-    if (this._onSaveApiConfig && (apiKey !== this._lastSavedKey || model !== this._lastSavedModel)) {
-      this._onSaveApiConfig({ apiKey, model });
+    if (
+      this._onSaveApiConfig &&
+      (provider !== this._lastSavedSyncProvider ||
+        apiKey !== this._lastSavedKey ||
+        model !== this._lastSavedModel)
+    ) {
+      this._onSaveApiConfig({ provider, apiKey, model });
+      this._lastSavedSyncProvider = provider;
       this._lastSavedKey = apiKey;
       this._lastSavedModel = model;
     }
@@ -954,11 +1350,32 @@ export class ApiTab {
   }
 
   async _handleSaveChunk() {
+    const provider = this._selectedChunkProvider;
     const apiKey = this._chunkKeyInput.value.trim();
-    const model = this._chunkModelSelect.value;
-    if (this._onSaveChunkConfig) {
-      await this._onSaveChunkConfig({ apiKey, model });
+    const model = this._getEffectiveChunkModel();
+    if (!model) {
+      this.showChunkNotice(
+        t('apiFeedbackEnterCustomModel', undefined, 'Please enter a custom model ID.'),
+        'error'
+      );
+      return;
     }
+
+    if (apiKey) {
+      const perm = await this._ensurePermissionFor(provider);
+      if (!perm || !perm.ok) {
+        this.showChunkNotice(
+          perm?.error || t('apiErrPermissionDeniedGeneric', undefined, 'Host permission is required for this provider.'),
+          'error'
+        );
+        return;
+      }
+    }
+
+    if (this._onSaveChunkConfig) {
+      await this._onSaveChunkConfig({ provider, apiKey, model });
+    }
+    this._lastSavedChunkProvider = provider;
     this._lastSavedChunkKey = apiKey;
     this._lastSavedChunkModel = model;
     this.showChunkNotice(
@@ -975,11 +1392,29 @@ export class ApiTab {
 
   async _handleTestChunk() {
     if (this._testingChunk) return;
+    const provider = this._selectedChunkProvider;
+    const meta = getProviderMeta(provider);
     const apiKey = this._chunkKeyInput.value.trim();
-    const model = this._chunkModelSelect.value;
+    const model = this._getEffectiveChunkModel();
     if (!apiKey) {
       this.showChunkNotice(
-        t('apiFeedbackEnterChunkKey', undefined, 'Please enter your Chunk Gemini API key first.'),
+        t('apiFeedbackEnterChunkKey', undefined, 'Please enter your Chunk API key first.'),
+        'error'
+      );
+      return;
+    }
+    if (!model) {
+      this.showChunkNotice(
+        t('apiFeedbackEnterCustomModel', undefined, 'Please enter a custom model ID.'),
+        'error'
+      );
+      return;
+    }
+
+    const perm = await this._ensurePermissionFor(provider);
+    if (!perm || !perm.ok) {
+      this.showChunkNotice(
+        perm?.error || t('apiErrPermissionDeniedGeneric', undefined, 'Host permission is required for this provider.'),
         'error'
       );
       return;
@@ -988,13 +1423,14 @@ export class ApiTab {
     this._testingChunk = true;
     this._chunkTestBtn.disabled = true;
     this._chunkTestBtn.textContent = t('apiBtnTesting', undefined, 'Testing…');
-    this.showChunkNotice(t('apiFeedbackTesting', [model], 'Checking connection to $1…'), 'info');
+    const displayTarget = `${meta.shortName} · ${model}`;
+    this.showChunkNotice(t('apiFeedbackTesting', [displayTarget], 'Checking connection to $1…'), 'info');
 
     try {
-      const res = await this._onTestConnection({ apiKey, model });
+      const res = await this._onTestConnection({ provider, feature: 'chunk', apiKey, model });
       if (res && res.ok) {
         this.showChunkNotice(
-          t('apiFeedbackTestOk', [res.model, String(res.latencyMs)], 'Connected · $1 ($2ms)'),
+          t('apiFeedbackTestOk', [`${meta.shortName} · ${res.model || model}`, String(res.latencyMs)], 'Connected · $1 ($2ms)'),
           'ok'
         );
       } else {
@@ -1128,15 +1564,17 @@ export class ApiTab {
     const chunkTab = this._subtabs.chunk;
     const syncOn = Boolean(settings.aiSync?.enabled);
     const syncHasKey = Boolean(settings.aiSync?.apiKey);
+    const syncProviderMeta = getProviderMeta(settings.aiSync?.provider);
     const chunkOn = Boolean(settings.chunkEnabled);
     const chunkHasKey = Boolean(settings.chunkApi?.apiKey);
+    const chunkProviderMeta = getProviderMeta(settings.chunkApi?.provider);
 
     if (syncTab) {
       syncTab.dot.classList.toggle('is-on', syncOn);
       syncTab.dot.classList.remove('is-hidden');
       syncTab.btn.title = syncOn
         ? syncHasKey
-          ? t('apiSubtabSyncActive', undefined, 'AI Sync · Active')
+          ? `${t('apiSubtabSyncActive', undefined, 'AI Sync · Active')} (${syncProviderMeta.shortName})`
           : t('apiSubtabSyncNoKey', undefined, 'AI Sync · No API Key')
         : t('apiSubtabSyncOff', undefined, 'AI Sync · Off');
     }
@@ -1146,13 +1584,14 @@ export class ApiTab {
       chunkTab.dot.classList.remove('is-hidden');
       chunkTab.btn.title = chunkOn
         ? chunkHasKey
-          ? t('apiSubtabChunkActive', undefined, 'AI Chunk · Active')
+          ? `${t('apiSubtabChunkActive', undefined, 'AI Chunk · Active')} (${chunkProviderMeta.shortName})`
           : t('apiSubtabChunkFallback', undefined, 'AI Chunk · Local Dict Fallback')
         : t('apiSubtabChunkOff', undefined, 'AI Chunk · Off');
     }
   }
 
   sync({ settings, adapterState, platformDisplayName }) {
+    this._latestSettings = settings;
     if (platformDisplayName) {
       this.setPlatformDisplayName(platformDisplayName);
     }
@@ -1160,21 +1599,34 @@ export class ApiTab {
 
     // Sync AI Sync fields
     const aiCfg = settings.aiSync || {};
+    const savedSyncProvider = normalizeProviderId('sync', aiCfg.provider);
     const savedKey = aiCfg.apiKey || '';
-    const savedModel = aiCfg.model || GEMINI_MODELS[0].id;
+    const savedModel = aiCfg.model || getDefaultModelForProvider('sync', savedSyncProvider);
 
-    if (document.activeElement !== this._keyInput && savedKey !== this._lastSavedKey) {
-      this._keyInput.value = savedKey;
+    const editingSync =
+      document.activeElement === this._syncProviderSelect ||
+      document.activeElement === this._keyInput ||
+      document.activeElement === this._modelSelect ||
+      document.activeElement === this._syncCustomModelInput;
+
+    const syncChangedExternally =
+      savedSyncProvider !== this._lastSavedSyncProvider ||
+      savedKey !== this._lastSavedKey ||
+      savedModel !== this._lastSavedModel;
+
+    if (!editingSync && syncChangedExternally) {
+      this._lastSavedSyncProvider = savedSyncProvider;
       this._lastSavedKey = savedKey;
-    }
-    if (document.activeElement !== this._modelSelect && savedModel !== this._lastSavedModel) {
-      this._modelSelect.value = savedModel;
       this._lastSavedModel = savedModel;
-      this._updateSyncModelDescription(savedModel);
+      this._applySyncProviderSelection(savedSyncProvider, { loadSaved: true });
+    } else {
+      const currentSaved = this._getSavedProviderEntry('sync', this._selectedSyncProvider);
+      this._updateKeyFieldForProvider(
+        this._syncKeyParts,
+        this._selectedSyncProvider,
+        currentSaved.apiKey
+      );
     }
-    this._keyStateVal.textContent = savedKey
-      ? t('apiKeySaved', undefined, 'Saved')
-      : t('apiKeyUnset', undefined, 'Not set');
 
     const aiState = adapterState?.aiSync || {};
     if (aiState.status === 'capturing') {
@@ -1182,7 +1634,7 @@ export class ApiTab {
         aiState.message || t('apiAiStatusCapturing', undefined, 'Capturing audio sample (8.5s)…');
     } else if (aiState.status === 'analyzing') {
       this._aiStatusSummary.textContent =
-        aiState.message || t('apiAiStatusAnalyzing', undefined, 'Analyzing audio with Gemini…');
+        aiState.message || t('apiAiStatusAnalyzing', undefined, 'Analyzing audio with AI…');
     } else if (aiState.status === 'error' && aiState.error) {
       this._aiStatusSummary.textContent = t('apiAiStatusError', [aiState.error], 'Error: $1');
     } else if (aiState.active && aiCfg.enabled) {
@@ -1207,21 +1659,36 @@ export class ApiTab {
 
     // Sync AI Chunk fields
     const chunkCfg = settings.chunkApi || {};
+    const savedChunkProvider = normalizeProviderId('chunk', chunkCfg.provider);
     const savedChunkKey = chunkCfg.apiKey || '';
-    const savedChunkModel = chunkCfg.model || CHUNK_MODELS[0].id;
+    const savedChunkModel =
+      chunkCfg.model || getDefaultModelForProvider('chunk', savedChunkProvider);
 
-    if (document.activeElement !== this._chunkKeyInput && savedChunkKey !== this._lastSavedChunkKey) {
-      this._chunkKeyInput.value = savedChunkKey;
+    const editingChunk =
+      document.activeElement === this._chunkProviderSelect ||
+      document.activeElement === this._chunkKeyInput ||
+      document.activeElement === this._chunkModelSelect ||
+      document.activeElement === this._chunkCustomModelInput;
+
+    const chunkChangedExternally =
+      savedChunkProvider !== this._lastSavedChunkProvider ||
+      savedChunkKey !== this._lastSavedChunkKey ||
+      savedChunkModel !== this._lastSavedChunkModel;
+
+    if (!editingChunk && chunkChangedExternally) {
+      this._lastSavedChunkProvider = savedChunkProvider;
       this._lastSavedChunkKey = savedChunkKey;
-    }
-    if (document.activeElement !== this._chunkModelSelect && savedChunkModel !== this._lastSavedChunkModel) {
-      this._chunkModelSelect.value = savedChunkModel;
       this._lastSavedChunkModel = savedChunkModel;
-      this._updateChunkModelDescription(savedChunkModel);
+      this._applyChunkProviderSelection(savedChunkProvider, { loadSaved: true });
+    } else {
+      const currentSaved = this._getSavedProviderEntry('chunk', this._selectedChunkProvider);
+      this._updateKeyFieldForProvider(
+        this._chunkKeyParts,
+        this._selectedChunkProvider,
+        currentSaved.apiKey
+      );
+      this._refreshChunkImportBtnVisibility();
     }
-    this._chunkKeyStateVal.textContent = savedChunkKey
-      ? t('apiKeySaved', undefined, 'Saved')
-      : t('apiKeyUnset', undefined, 'Not set');
 
     this._autoPreprocessCheck.checked = chunkCfg.autoPreprocess !== false;
     this._promptOnCachedCheck.checked = chunkCfg.promptOnCachedEpisode !== false;

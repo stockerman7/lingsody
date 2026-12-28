@@ -3,6 +3,11 @@
 // scopes per-platform settings overrides (language/hidden/verticalPos) to `lp_settings_v2.platforms[platformId]`,
 // and renders the [Subtitles], [Style], [Hotkeys], and [API] tabs beside the video.
 
+import {
+  getProviderMeta,
+  getProviderOrigin,
+  providerNeedsOptionalPermission,
+} from '../core/ai-providers.js';
 import { HOTKEY_ACTIONS, SettingsStore, shouldResetAiSyncForEpisode } from '../storage/settings.js';
 import { NON_REPEATABLE_ACTIONS, REPEAT_THROTTLE_MS } from '../content/hotkeys.js';
 import { extractEpisodeKey } from '../storage/ai-sync-cache.js';
@@ -184,11 +189,43 @@ class SidePanelController {
       },
     });
 
-    const saveAiSyncConfig = async ({ apiKey, model }) => {
-      await this.settings.updateAiSync({ apiKey, model, modelExplicitlyChosen: true });
+    const saveAiSyncConfig = async ({ provider, apiKey, model }) => {
+      await this.settings.updateAiSync({
+        provider,
+        apiKey,
+        model,
+        modelExplicitlyChosen: true,
+      });
     };
     const saveChunkConfig = async (patch) => {
       await this.settings.updateChunkApi(patch);
+    };
+    const ensureProviderPermission = async (providerId) => {
+      if (!providerNeedsOptionalPermission(providerId)) return { ok: true };
+      const origin = getProviderOrigin(providerId);
+      const meta = getProviderMeta(providerId);
+      if (!origin || !chrome.permissions || typeof chrome.permissions.contains !== 'function') {
+        return { ok: true };
+      }
+      try {
+        const already = await chrome.permissions.contains({ origins: [origin] });
+        if (already) return { ok: true };
+        const granted = await chrome.permissions.request({ origins: [origin] });
+        if (granted) return { ok: true };
+        return {
+          ok: false,
+          error: t(
+            'apiErrPermissionDenied',
+            [meta.displayName],
+            `Host permission for ${meta.displayName} was declined. Please allow access to use this provider.`
+          ),
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          error: String(err && err.message ? err.message : err),
+        };
+      }
     };
     const updateChunkFilter = async (patch) => {
       await this.settings.updateChunkFilter(patch);
@@ -209,9 +246,12 @@ class SidePanelController {
     this.apiTab = new ApiTab({
       onSaveAiSyncConfig: saveAiSyncConfig,
       onSaveApiConfig: saveAiSyncConfig,
-      onTestConnection: async ({ apiKey, model }) => {
+      onEnsurePermission: ensureProviderPermission,
+      onTestConnection: async ({ provider, feature, apiKey, model }) => {
         return chrome.runtime.sendMessage({
-          type: 'DLP_TEST_GEMINI_API',
+          type: 'DLP_TEST_AI_API',
+          provider,
+          feature,
           apiKey,
           model,
         });

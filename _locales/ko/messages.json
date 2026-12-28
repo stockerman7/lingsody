@@ -82,7 +82,7 @@
     "message": "AI 싱크"
   },
   "hdrAiSyncTitle": {
-    "message": "Gemini AI 자동 싱크 On/Off (0.01초 정밀)"
+    "message": "AI 자동 싱크 On/Off (0.01초 정밀)"
   },
   "hdrAiSyncAria": {
     "message": "AI 자동 싱크 On/Off"
@@ -605,7 +605,7 @@
     "message": "오디오 샘플 수집 중 (8.5초)…"
   },
   "apiAiStatusAnalyzing": {
-    "message": "Gemini 오디오 정밀 분석 중…"
+    "message": "AI 오디오 정밀 분석 중…"
   },
   "apiAiStatusError": {
     "message": "오류: $1"
@@ -623,10 +623,11 @@
     "message": "동작 방식: "
   },
   "apiAiTipHowBody": {
-    "message": "현재 재생 중인 $PLATFORM$ 오디오를 소리 끊김 없이 8.5초간 샘플링하고, Gemini 오디오 분석 + 목소리 대역(300~3400Hz) 10ms 에너지 감지로 자막의 시작/끝 시점을 미세 정렬합니다.",
+    "message": "현재 재생 중인 $PLATFORM$ 오디오를 소리 끊김 없이 8.5초간 샘플링하고, AI 오디오 분석 + 목소리 대역(300~3400Hz) 10ms 에너지 감지로 자막의 시작/끝 시점을 미세 정렬합니다.",
     "placeholders": {
       "platform": {
-        "content": "$1"
+        "content": "$1",
+        "example": "Disney+"
       }
     }
   },
@@ -634,7 +635,7 @@
     "message": "보안: "
   },
   "apiAiTipSecBody": {
-    "message": "API 키는 브라우저 로컬 저장소(chrome.storage.local)에만 보관되며 Gemini 공식 API 호출 외 외부로 전송되지 않습니다."
+    "message": "API 키는 브라우저 로컬 저장소(chrome.storage.local)에만 보관되며 선택한 AI 제공자의 공식 API 호출 외 외부로 전송되지 않습니다."
   },
   "apiChunkOptCardTitle": {
     "message": "사전 분석 & 검색 탭 옵션"
@@ -688,7 +689,7 @@
     "message": "독립 저장 · 폴백 지원: "
   },
   "apiChunkTipFallbackBody": {
-    "message": "청크 API 키는 AI 싱크 설정과 분리되어 로컬 저장소에만 보관되며, 키가 없거나 한도 초과 시 내장 구동사·관용구 사전으로 중단 없이 동작합니다."
+    "message": "청크 API 키는 AI 싱크 및 제공자별로 분리되어 로컬 저장소에만 보관되며, 키가 없거나 한도 초과 시 내장 구동사·관용구 사전으로 중단 없이 동작합니다."
   },
   "apiChunkTipCacheWarnTitle": {
     "message": "캐시 초기화 주의: "
@@ -715,13 +716,13 @@
     "message": "청크 API 키가 비워졌습니다 (로컬 사전 폴백 사용)."
   },
   "apiFeedbackEnterKey": {
-    "message": "Gemini API 키를 먼저 입력해 주세요."
+    "message": "API 키를 먼저 입력해 주세요."
   },
   "apiFeedbackEnterChunkKey": {
-    "message": "청크용 Gemini API 키를 먼저 입력해 주세요."
+    "message": "청크용 API 키를 먼저 입력해 주세요."
   },
   "apiFeedbackEnterAndSaveKey": {
-    "message": "Gemini API 키를 먼저 입력하고 저장해 주세요."
+    "message": "API 키를 먼저 입력하고 저장해 주세요."
   },
   "apiFeedbackTesting": {
     "message": "$1 연결 확인 중…"
@@ -985,13 +986,13 @@
     "message": "요청이 취소되었습니다."
   },
   "errReqTimeout": {
-    "message": "Gemini API 응답 시간이 초과되었습니다."
+    "message": "AI API 응답 시간이 초과되었습니다."
   },
   "errNetwork": {
     "message": "네트워크 오류: $1"
   },
   "errServerBusy": {
-    "message": "Gemini 서버가 일시적으로 혼잡합니다. 잠시 후 다시 시도해 주세요."
+    "message": "AI 서버가 일시적으로 혼잡합니다. 잠시 후 다시 시도해 주세요."
   },
   "errChunkKeyUnset": {
     "message": "청크 API 키가 설정되지 않았습니다."
@@ -1012,7 +1013,7 @@
     "message": "영어 주 자막에서만 단어 문맥 조회를 지원합니다."
   },
   "errWordNeedApiKey": {
-    "message": "API 탭 > AI 청크에서 Gemini API 키를 입력해 주세요."
+    "message": "API 탭 > AI 청크에서 API 키를 입력해 주세요."
   },
   "errWordAuthError": {
     "message": "청크 API 키 인증 오류 상태입니다. API 탭에서 키를 확인해 주세요."
@@ -1039,10 +1040,10 @@
     "message": "유효하지 않은 검색 URL입니다."
   },
   "errAiNeedKeyFirst": {
-    "message": "API 탭에서 Gemini API 키를 먼저 입력하고 저장해 주세요."
+    "message": "API 탭에서 API 키를 먼저 입력하고 저장해 주세요."
   },
   "errAiNeedKeyToUse": {
-    "message": "AI 자동 싱크를 사용하려면 먼저 Gemini API 키를 입력하고 저장해 주세요."
+    "message": "AI 자동 싱크를 사용하려면 먼저 API 키를 입력하고 저장해 주세요."
   },
   "errAiPausedDuringCapture": {
     "message": "수집 중 일시정지 또는 탐색이 감지되었습니다. 재생 중에 다시 시도해 주세요."
@@ -1265,5 +1266,164 @@
   },
   "rhythmPausedHiddenNote": {
     "message": "주 자막이 가려져 있어 리듬이 일시 중지되었습니다. 자막을 다시 표시하면 자동 복귀합니다."
+  },
+  "apiProviderLabel": {
+    "message": "AI 제공자"
+  },
+  "apiProviderBadgeFree": {
+    "message": "무료 티어"
+  },
+  "apiProviderBadgePaid": {
+    "message": "유료 API"
+  },
+  "apiProviderBadgeGateway": {
+    "message": "멀티 모델"
+  },
+  "apiProviderGeminiSync": {
+    "message": "Google Gemini (기본 · 무료 티어)"
+  },
+  "apiProviderGeminiChunk": {
+    "message": "Google Gemini (기본 · 무료 티어)"
+  },
+  "apiProviderOpenAiSync": {
+    "message": "OpenAI (Whisper)"
+  },
+  "apiProviderOpenAiChunk": {
+    "message": "OpenAI (GPT)"
+  },
+  "apiProviderGroqSync": {
+    "message": "Groq (Whisper Turbo · 무료 티어)"
+  },
+  "apiProviderAnthropicChunk": {
+    "message": "Anthropic (Claude)"
+  },
+  "apiProviderOpenRouterChunk": {
+    "message": "OpenRouter (멀티 모델 · Grok/DeepSeek)"
+  },
+  "apiKeyShortLabel": {
+    "message": "API 키"
+  },
+  "apiGetKeyTitleProvider": {
+    "message": "$1 API 키 발급받기"
+  },
+  "apiUseSyncKeyBtn": {
+    "message": "AI Sync 키 불러오기"
+  },
+  "apiUseSyncKeyTitle": {
+    "message": "AI Sync에 저장된 동일 제공자 키를 불러옵니다"
+  },
+  "apiFeedbackImportedSyncKey": {
+    "message": "AI Sync의 $1 키를 불러왔습니다. [저장]을 눌러 적용하세요."
+  },
+  "apiModelCustomOption": {
+    "message": "직접 입력 (Custom model ID)…"
+  },
+  "apiModelCustomDesc": {
+    "message": "지원되는 $1 모델 ID를 직접 입력해 사용할 수 있습니다."
+  },
+  "apiFeedbackEnterCustomModel": {
+    "message": "직접 입력할 모델 ID를 입력해 주세요."
+  },
+  "apiErrPermissionDenied": {
+    "message": "$1 API 연결 권한이 거부되었습니다. 이 제공자를 사용하려면 권한을 허용해 주세요."
+  },
+  "apiErrPermissionDeniedGeneric": {
+    "message": "이 제공자를 사용하려면 호스트 연결 권한이 필요합니다."
+  },
+  "errProviderPermissionMissing": {
+    "message": "$1 API 연결 권한이 필요합니다. API 탭에서 [저장] 또는 [연결 테스트]를 눌러 권한을 허용해 주세요."
+  },
+  "errProviderApiGeneric": {
+    "message": "$1 API 오류 ($2)$3"
+  },
+  "modelSyncOpenAiWhisperLabel": {
+    "message": "Whisper-1 (기본 · 단어 타임스탬프)"
+  },
+  "modelSyncOpenAiWhisperDesc": {
+    "message": "정확한 단어별 타임스탬프를 제공하는 OpenAI 음성 모델 (분당 약 0.006 USD)"
+  },
+  "modelSyncGroqTurboLabel": {
+    "message": "Whisper Large v3 Turbo (강력 추천 · 무료 티어·초고속)"
+  },
+  "modelSyncGroqTurboDesc": {
+    "message": "Groq 무료 티어로 0.5초 미만 초고속 단어 정렬을 제공합니다"
+  },
+  "modelSyncGroqV3Label": {
+    "message": "Whisper Large v3 (고정밀)"
+  },
+  "modelSyncGroqV3Desc": {
+    "message": "잡음이 많거나 발음이 어려운 대사에 적합한 고정밀 Whisper 모델"
+  },
+  "modelChunkOpenAiNanoLabel": {
+    "message": "GPT-4.1 Nano (기본 · 초고속·초저가)"
+  },
+  "modelChunkOpenAiNanoDesc": {
+    "message": "안정적인 JSON 출력과 초저가·고속 배치에 최적화된 OpenAI 모델"
+  },
+  "modelChunkOpenAiMiniLabel": {
+    "message": "GPT-4.1 Mini (균형 잡힌 정밀도)"
+  },
+  "modelChunkOpenAiMiniDesc": {
+    "message": "구어체·관용구·문화적 표현을 더욱 정교하게 추출합니다"
+  },
+  "modelChunkOpenAi4oMiniLabel": {
+    "message": "GPT-4o Mini (검증된 경제형 모델)"
+  },
+  "modelChunkOpenAi4oMiniDesc": {
+    "message": "자막 청크 분석에 안정적이고 경제적인 OpenAI 모델"
+  },
+  "modelChunkAnthropicHaikuLabel": {
+    "message": "Claude Haiku 4.5 (기본 · 빠르고 경제적)"
+  },
+  "modelChunkAnthropicHaikuDesc": {
+    "message": "자연스러운 영어 관용구·구어 뉘앙스를 빠르게 추출합니다"
+  },
+  "modelChunkAnthropicSonnetLabel": {
+    "message": "Claude Sonnet 4.5 (최상급 뉘앙스·관용구)"
+  },
+  "modelChunkAnthropicSonnetDesc": {
+    "message": "복잡한 대사와 슬랭의 문맥 의미를 최고 품질로 분석합니다"
+  },
+  "modelChunkOrGeminiLabel": {
+    "message": "Gemini 2.5 Flash-Lite (기본 · 빠르고 저렴)"
+  },
+  "modelChunkOrGeminiDesc": {
+    "message": "OpenRouter를 통해 빠르고 저렴하게 청크를 분석합니다"
+  },
+  "modelChunkOrGptNanoLabel": {
+    "message": "GPT-4.1 Nano (초고속·안정적 JSON)"
+  },
+  "modelChunkOrGptNanoDesc": {
+    "message": "OpenRouter 크레딧으로 초고속 OpenAI 모델을 사용합니다"
+  },
+  "modelChunkOrDeepSeekLabel": {
+    "message": "DeepSeek V3 (가성비·품질 우수)"
+  },
+  "modelChunkOrDeepSeekDesc": {
+    "message": "매우 낮은 비용으로 높은 영어 문맥 이해력을 제공합니다"
+  },
+  "modelChunkOrGrokLabel": {
+    "message": "xAI Grok 3 Mini (구어체·슬랭 강점)"
+  },
+  "modelChunkOrGrokDesc": {
+    "message": "최신 슬랭, 유머, 대중문화 표현 추출에 강합니다"
+  },
+  "modelChunkOrClaudeLabel": {
+    "message": "Claude Haiku 4.5 (우수한 영어 뉘앙스)"
+  },
+  "modelChunkOrClaudeDesc": {
+    "message": "OpenRouter를 통해 자연스러운 Claude 영문 풀이를 제공합니다"
+  },
+  "apiAiTipCustomModelTitle": {
+    "message": "직접 입력 모델: "
+  },
+  "apiAiTipCustomModelBody": {
+    "message": "오디오·음성 인식(STT) 모델 ID(예: whisper-large-v3-turbo, whisper-1)만 지원합니다. 일반 텍스트 전용 모델(llama-*, gpt-oss-* 등)은 사용할 수 없으며, 새 음성 모델 출시 시에만 직접 입력하세요."
+  },
+  "apiChunkTipCustomModelTitle": {
+    "message": "직접 입력 모델: "
+  },
+  "apiChunkTipCustomModelBody": {
+    "message": "선택한 제공자가 지원하는 텍스트 모델 ID 슬러그(예: gpt-5-mini, deepseek/deepseek-r1:free)를 입력해 업데이트 없이 최신 모델을 바로 사용할 수 있습니다. 음성 전용 모델(whisper-* 등)은 호환되지 않습니다."
   }
 }

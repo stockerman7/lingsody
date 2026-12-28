@@ -236,3 +236,58 @@ test('3. NetflixSubtitleAdapter honors AI Sync toggle and composite preference k
 
   adapter.destroy();
 });
+
+test('4. NetflixSubtitleAdapter exposes active audioTrack from tracks-data and live audio-track events', async () => {
+  const adapter = new NetflixSubtitleAdapter({
+    getPathname: () => '/watch/81999999',
+    getHref: () => 'https://www.netflix.com/watch/81999999',
+    postMessage: () => {},
+    fetchFn: async () => ({ ok: true, text: async () => '' }),
+  });
+
+  let notifyCount = 0;
+  adapter.subscribe(() => {
+    notifyCount += 1;
+  });
+
+  assert.equal(adapter.getState().audioTrack, null);
+
+  adapter.ingestBridgeMessage({
+    type: 'tracks-data',
+    ok: true,
+    movieId: '81999999',
+    audioTrack: { trackId: 'a-en', language: 'en', label: 'English [Original]' },
+    tracks: [
+      { trackId: 't-en', language: 'en', label: 'English', url: 'lazy' },
+    ],
+  });
+  assert.deepEqual(adapter.getState().audioTrack, {
+    trackId: 'a-en',
+    language: 'en',
+    label: 'English [Original]',
+  });
+
+  // Live switch to Korean dubbing updates state & notifies
+  const beforeSwitch = notifyCount;
+  adapter.ingestBridgeMessage({
+    type: 'audio-track',
+    movieId: '81999999',
+    audioTrack: { trackId: 'a-ko', language: 'ko', label: '한국어' },
+  });
+  assert.equal(adapter.getState().audioTrack.language, 'ko');
+  assert.ok(notifyCount > beforeSwitch);
+
+  // Stale movieId audio event is ignored
+  adapter.ingestBridgeMessage({
+    type: 'audio-track',
+    movieId: '99999999',
+    audioTrack: { trackId: 'a-ja', language: 'ja', label: '日本語' },
+  });
+  assert.equal(adapter.getState().audioTrack.language, 'ko');
+
+  // Episode reset clears audioTrack
+  adapter.resetForEpisodeChange();
+  assert.equal(adapter.getState().audioTrack, null);
+
+  adapter.destroy();
+});

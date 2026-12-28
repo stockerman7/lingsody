@@ -14,7 +14,7 @@
       <a class="brand" href="./">
         <img class="brand-icon" src="assets/icon-128.png" alt="Lingsody" />
         <span>Lingsody</span>
-        <span class="version-pill">v1.4.0</span>
+        <span class="version-pill">v1.5.0</span>
       </a>
       <nav class="header-nav" aria-label="Primary navigation">
         <a href="#shortcuts">Shortcuts</a>
@@ -44,7 +44,7 @@
       <div class="hero-note">
         <span>💡</span>
         <span>
-          <strong>Subtitle Language Scope:</strong> AI Chunk analysis, hover lookup, and Rhythm prosody visualization are built specifically for <strong>English primary subtitles</strong>, while the <strong>secondary subtitle supports all languages</strong> offered by Disney+ and Netflix.
+          <strong>Subtitle &amp; Audio Language Scope:</strong> AI Chunk analysis and hover lookup work with <strong>English primary subtitles</strong> (Rhythm visualization activates when <strong>both spoken audio and primary subtitles are English</strong>), while the <strong>secondary subtitle supports all languages</strong> offered by Disney+ and Netflix.
         </span>
       </div>
       <div class="hero-actions">
@@ -143,7 +143,7 @@
         <div class="step-body">
           <span class="step-label">Step 5 · Smart Caching &amp; Filtering</span>
           <h2>0ms Chunk Display Filter &amp; Rewatch Modal</h2>
-          <p class="step-summary">Control exactly which expressions are underlined without re-calling the Gemini API, backed by a fair-share local LRU cache across platforms.</p>
+          <p class="step-summary">Control exactly which expressions are underlined without re-calling your AI provider (Google Gemini default free tier, OpenAI, Anthropic Claude, or OpenRouter), backed by a fair-share local LRU cache across platforms.</p>
           <ol class="callout-list">
             <li><span class="badge-num">1</span><div><strong>Fair-Share Cache Controls</strong> — Continue analyzing uncached segments, re-analyze from scratch, or clear the 7.5MB local LRU cache (holds up to 200 episodes with guaranteed per-platform quota).</div></li>
             <li><span class="badge-num">2</span><div><strong>0ms Presets</strong> — Switch instantly between <code>All</code>, <code>Immersion</code> (default), and <code>Core Only</code> with zero API calls.</div></li>
@@ -166,7 +166,7 @@
             <li><span class="badge-num">1</span><div><strong>Subtitle Navigation</strong> — Jump to previous (<kbd>,</kbd>), repeat once &amp; pause (<kbd>/</kbd>), or next (<kbd>.</kbd>) subtitles cleanly.</div></li>
             <li><span class="badge-num">2</span><div><strong>Bookmarks, AI Chunk &amp; Rhythm</strong> — Star lines (<kbd>B</kbd>), toggle Bookmark-only shadowing mode (<kbd>V</kbd>), toggle AI Chunk Mode (<kbd>C</kbd>), or toggle Rhythm Mode (<kbd>N</kbd>).</div></li>
             <li><span class="badge-num">3</span><div><strong>Hide, Position &amp; Manual Sync</strong> — Hide subtitles (<kbd>;</kbd> <kbd>'</kbd>), adjust height (<kbd>O</kbd> <kbd>L</kbd>), or nudge sync in 0.1s (<kbd>[</kbd> <kbd>]</kbd>) and 0.01s (<kbd>-</kbd> <kbd>=</kbd>) steps.</div></li>
-            <li><span class="badge-num">4</span><div><strong>Per-Episode 0.01s AI Auto-Sync</strong> — Samples 8.5s of tab audio with your own Gemini API key while preserving 100% of cached chunks. Automatically resets to <code>OFF</code> on the next episode so you only sync when needed.</div></li>
+            <li><span class="badge-num">4</span><div><strong>Per-Episode 0.01s AI Auto-Sync</strong> — Samples 8.5s of tab audio with your own Google Gemini (default free tier), OpenAI Whisper, or Groq Whisper Turbo API key while preserving 100% of cached chunks. Automatically resets to <code>OFF</code> on the next episode so you only sync when needed.</div></li>
             <li><span class="badge-num">5</span><div><strong>Global Chrome Shortcuts</strong> — Customize global extension toggles (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd>, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) at <code>chrome://extensions/shortcuts</code>.</div></li>
           </ol>
         </div>
@@ -212,7 +212,7 @@
       <div class="tips-grid">
         <div class="tip-card">
           <h3>🔒 100% Local by Default &amp; BYOK Privacy</h3>
-          <p>Core features (dual subtitles, Side Panel transcript, search, bookmarks, hotkeys, manual sync, Rhythm visualization, and built-in phrasal verb fallback dictionary) run completely offline. Audio clips or dialogue windows are sent directly to Google's official Gemini API only when you opt in with your own API key.</p>
+          <p>Core features (dual subtitles, Side Panel transcript, search, bookmarks, hotkeys, manual sync, Rhythm visualization, and built-in phrasal verb fallback dictionary) run completely offline. Audio clips or dialogue windows are sent directly to your chosen official AI provider API (Google Gemini by default, or OpenAI, Anthropic Claude, OpenRouter, or Groq) only when you opt in with your own API key.</p>
         </div>
         <div class="tip-card">
           <h3>🎬 Simultaneous Multi-Tab Disney+ &amp; Netflix</h3>
