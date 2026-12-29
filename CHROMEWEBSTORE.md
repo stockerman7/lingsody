@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — Lingsody
 
-> Last Updated: 2026-12-29 (`v1.5.0`, Unified Disney+ & Netflix Release)
+> Last Updated: 2026-12-30 (`v1.5.1`, Unified Disney+ & Netflix Release)
 
 ## Store Listing
 
@@ -17,9 +17,9 @@
 Turn Disney+ and Netflix into a language-learning and shadowing player with dual subtitles, English AI Chunk hover lookup, spoken rhythm visualization, a synced Side Panel transcript, bookmarks, and optional AI auto-sync.
 
 What's New:
+- v1.5.1: Added 3-stage Custom Model ID validation in `[API]` — blocks invalid slug/URL formats, shows non-blocking yellow role warnings (`is-warn`) when STT vs. text models appear mismatched (including honest warnings on OpenAI/Groq Sync connection tests), clarifies STT vs. text custom model descriptions, and appends model compatibility hints to 400/404 API errors.
 - v1.5.0: Multi-provider AI support — AI Sync adds OpenAI Whisper and Groq Whisper Turbo alongside Google Gemini (default free tier), while AI Chunk adds OpenAI, Anthropic Claude, and OpenRouter with per-provider key retention, custom model IDs, and on-demand optional host permissions; Rhythm now activates only when both spoken audio and primary subtitles are English; hardened legacy Disney+ Gemini key migration.
 - v1.4.0: Automatic one-shot migration of saved settings, bookmarks, AI sync offsets, and chunk cache from legacy Language Player for Disney+ (`v1.3.8+`) with non-destructive cue-level merging; hardened chunk batch messaging against extension reload/update context errors.
-- v1.3.9: Per-platform ON/OFF isolation for Disney+ and Netflix (tab-scoped toolbar icon & toggles; clicks/shortcuts ignored on non-OTT tabs).
 
 Key Features:
 - Dual Subtitles (Disney+ & Netflix): Combine any two subtitle languages with customizable size, color, weight, shadow, background, and drag-to-position. Per-platform ON/OFF and learning settings stay isolated across tabs.
@@ -43,9 +43,9 @@ Guide & Privacy:
 Disney+와 Netflix를 이중 자막, AI 영어 청크 호버 사전, 영어 리듬 시각화, 실시간 사이드 패널 대본, 북마크 쉐도잉, 선택형 AI 자동 싱크를 갖춘 언어 학습 플레이어로 바꿔 주는 확장 프로그램입니다.
 
 최근 업데이트:
+- v1.5.1: `[API]` 탭 직접 입력(Custom Model ID) 3단계 호환성 판별 추가 — 형식 오류·URL 입력 즉시 차단, AI 싱크(STT)/AI 청크(텍스트) 역할 불일치 시 저장 허용 + 노란색(`is-warn`) 경고 안내(연결 테스트 포함), 기능별 입력 안내 문구 구분 및 400/404 오류 1줄 호환성 힌트 보강.
 - v1.5.0: 멀티 AI 제공자 지원 — AI 싱크에 OpenAI Whisper·Groq Whisper Turbo 추가, AI 청크에 OpenAI·Anthropic Claude·OpenRouter 추가(기본 Google Gemini 무료 티어, 제공자별 키 독립 보관·직접 모델 ID 입력·선택형 호스트 권한 지원), 영어 음성+영어 주 자막 일치 시에만 리듬 작동하도록 개선 및 레거시 Disney+ 키 이관 안정성 보강.
 - v1.4.0: 기존 Language Player for Disney+ (`v1.3.8+`) 설정·북마크·AI 싱크·청크 캐시 자동 1회 이관(동일 에피소드 큐 단위 비파괴 병합 지원) 및 확장 재로드 시 청크 메시지 예외 방지 보강.
-- v1.3.9: Disney+와 Netflix 개별 ON/OFF 지원(탭별 툴바 아이콘·상태 분리, 일반 웹 탭 클릭·단축키 무시).
 
 주요 기능:
 - Disney+ & Netflix 통합 이중 자막: 원하는 두 언어 자막을 동시 표시하고 스타일·위치를 자유롭게 조절합니다. 플랫폼별 ON/OFF와 학습 설정은 서로 간섭 없이 독립 유지됩니다.
@@ -87,7 +87,7 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 
 ## Permissions Justification
 
-> **Status Guide (`v1.5.0`)**: Unified Lingsody Chrome Web Store submission covering Disney+ and Netflix. Static `permissions` and `host_permissions` are unchanged; 4 optional AI provider endpoints (`api.openai.com`, `api.anthropic.com`, `openrouter.ai`, `api.groq.com`) are added solely under `optional_host_permissions` (requested at runtime only when a user saves/tests that provider, so existing users experience zero update disable/re-consent prompts).
+> **Status Guide (`v1.5.1`)**: Unified Lingsody Chrome Web Store submission covering Disney+ and Netflix. No new permissions or host permissions added in `v1.5.1` (identical to `v1.5.0`).
 
 | Permission                                    | Type                      | Status             | Justification (Copy directly into CWS Privacy tab)                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | :-------------------------------------------- | :------------------------ | :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -159,7 +159,8 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 
 | Version | Date | Changes | Status |
 | :--- | :--- | :--- | :--- |
-| 1.5.0 | 2026-12-29 | Multi-provider AI Sync (`Google Gemini` default free tier, `OpenAI Whisper`, `Groq Whisper Turbo`) and AI Chunk (`Google Gemini` default free tier, `OpenAI`, `Anthropic Claude`, `OpenRouter`) with per-provider key retention (`providerConfigs`), custom model ID escape hatch, inline zero-CLS key copy button, and `optional_host_permissions` runtime requests; gated English Prosody Rhythm to require both English audio and English primary subtitles across Disney+ and Netflix; hardened legacy Disney+ Gemini key migration into `providerConfigs.gemini`; 445/445 EN/KO i18n keys and 142/142 unit tests passing. | Ready for Upload |
+| 1.5.1 | 2026-12-30 | 3-stage Custom Model ID validation (`assessCustomModelCompatibility()` in `src/core/ai-providers.js`): blocks malformed slugs/URLs (`is-error`), surfaces non-blocking yellow role warnings (`is-warn`, save allowed) when STT vs. text models appear mismatched (including honest Sync test warnings and OpenRouter `provider/model` hints), distinguishes STT vs. text custom model field descriptions, and appends model compatibility hints on 404 & model-related 400 API errors; 453/453 EN/KO i18n keys and 144/144 unit tests passing. | Ready for Upload |
+| 1.5.0 | 2026-12-29 | Multi-provider AI Sync (`Google Gemini` default free tier, `OpenAI Whisper`, `Groq Whisper Turbo`) and AI Chunk (`Google Gemini` default free tier, `OpenAI`, `Anthropic Claude`, `OpenRouter`) with per-provider key retention (`providerConfigs`), custom model ID escape hatch, inline zero-CLS key copy button, and `optional_host_permissions` runtime requests; gated English Prosody Rhythm to require both English audio and English primary subtitles across Disney+ and Netflix; hardened legacy Disney+ Gemini key migration into `providerConfigs.gemini`; 445/445 EN/KO i18n keys and 142/142 unit tests passing. | Published |
 | 1.4.0 | 2026-12-27 | Automatic one-shot cross-extension migration (`LP_EXPORT_LEGACY_V1` → `{ ok, version, data }`) from legacy `Language Player for Disney+` (`apkfpbmgeejmlgceglflmekcnmnmkpgg` `v1.3.8+`) into `lp_*_v2` (`disney:*` namespace) with non-destructive union bookmark merge, cue-level episode chunk cache merge, write-failure retry safety, and dismissible Side Panel confirmation banner; hardened `DLP_CHUNK_ANALYZE_BATCH` `sendMessage` calls with `safeRuntimeSendAsync` against synchronous `Extension context invalidated.` errors; 392/392 EN/KO i18n keys and 125/125 unit tests passing. | Published |
 | 1.3.9 | 2026-12-27 | Per-platform ON/OFF (`enabled`) isolation in `lp_settings_v2.platforms[platformId]` with seamless `shared.enabled` legacy fallback; tab-scoped toolbar icon/badge/tooltip (per-platform toggle on OTT tabs, ignored with idle icon on non-OTT tabs); platform-scoped Side Panel header switch tooltip; simplified CWS listing copy; 390/390 EN/KO i18n keys and 122/122 unit tests passing. | Superseded by 1.4.0 |
 | 1.3.8 | 2026-12-26 | Initial Published Chrome Web Store release (`dist/lingsody-unified-v1.3.8.zip`) + completed 24-bit RGB CWS store graphics (`store-assets/cws-01..05.png` 1280×800 + `cws-small-promo-440x280.png` 440×280) and synchronized GitHub Pages / listing metadata. | Published |

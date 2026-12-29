@@ -1425,5 +1425,29 @@
   },
   "apiChunkTipCustomModelBody": {
     "message": "Enter any text model ID slug supported by your selected provider (e.g. gpt-5-mini, deepseek/deepseek-r1:free) to use newly released models without updating. Audio-only models (such as whisper-*) are not compatible."
+  },
+  "apiModelCustomDescSync": {
+    "message": "Enter a supported $1 speech-to-text (STT) model ID directly."
+  },
+  "apiModelCustomDescChunk": {
+    "message": "Enter a supported $1 text model ID directly."
+  },
+  "apiModelInvalidFormat": {
+    "message": "Invalid model ID format. Use only letters, numbers, and ._:/- without spaces."
+  },
+  "apiModelSyncRoleWarn": {
+    "message": "AI Sync requires a speech-to-text (STT) model. '$1' may fail when running AI Sync."
+  },
+  "apiModelChunkRoleWarn": {
+    "message": "AI Chunk requires a text model. '$1' looks like an audio or specialized model and may fail."
+  },
+  "apiModelOpenRouterFormatHint": {
+    "message": "OpenRouter model IDs usually use 'provider/model' format (e.g. openai/gpt-4.1-nano)."
+  },
+  "apiFeedbackTestSyncWarn": {
+    "message": "Key and model verified ($1ms), but AI Sync only works with STT models. Running AI Sync may fail."
+  },
+  "errApiModelCompatHint": {
+    "message": "Check for model ID typos, deprecation, or whether the model supports AI Sync (STT) / AI Chunk (text)."
   }
 }

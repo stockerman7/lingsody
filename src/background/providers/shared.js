@@ -8,6 +8,9 @@ export const CHUNK_BATCH_TIMEOUT_MS = 35000;
 export const WORD_LOOKUP_TIMEOUT_MS = 10000;
 export const TEST_CONNECTION_TIMEOUT_MS = 15000;
 
+const MODEL_COMPAT_ERROR_RE =
+  /not\s*found|decommissioned|deprecated|does\s*not\s*(?:exist|support)|invalid\s*model|unknown\s*model|unsupported|audio|transcription|speech|whisper/i;
+
 export function formatProviderApiError(providerName, status, bodyText) {
   let detail = '';
   try {
@@ -23,14 +26,21 @@ export function formatProviderApiError(providerName, status, bodyText) {
 
   const cleanProvider = String(providerName || 'AI').trim() || 'AI';
   const suffix = detail ? `: ${detail}` : '';
+  const compatHint = t(
+    'errApiModelCompatHint',
+    undefined,
+    'Check for model ID typos, deprecation, or whether the model supports AI Sync (STT) / AI Chunk (text).'
+  );
   if (status === 401 || status === 403) {
     return t('errApiAuth', [status, suffix], `API key authentication failed (${status})${suffix}`);
   }
   if (status === 400) {
-    return t('errApiBadRequest', [suffix], `Invalid request (400)${suffix}`);
+    const base = t('errApiBadRequest', [suffix], `Invalid request (400)${suffix}`);
+    return MODEL_COMPAT_ERROR_RE.test(detail) ? `${base}\n${compatHint}` : base;
   }
   if (status === 404) {
-    return t('errApiNotFound', [status, suffix], `Selected model not found (${status})${suffix}`);
+    const base = t('errApiNotFound', [status, suffix], `Selected model not found (${status})${suffix}`);
+    return `${base}\n${compatHint}`;
   }
   if (status === 429) {
     return t('errApiRateLimit', [suffix], `Rate limit exceeded (429)${suffix}`);

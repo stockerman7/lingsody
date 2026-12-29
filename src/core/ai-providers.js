@@ -471,16 +471,111 @@ export function isPresetModel(feature, providerId, modelId) {
   return Boolean(findModelMeta(feature, providerId, modelId));
 }
 
+const MODEL_ID_SLUG_RE = /^[A-Za-z0-9._:/-]+$/;
+const MODEL_URL_PREFIX_RE = /^https?:\/\//i;
+const SYNC_STT_ALLOW_RE = /whisper|transcribe|stt/i;
+const GEMINI_NON_SYNC_RE = /embed|tts|imagen|veo|gemma/i;
+const CHUNK_NON_TEXT_RE = /whisper|transcribe|tts|embed|dall-e|imagen|moderation|rerank/i;
+
 export function sanitizeModelId(feature, providerId, rawModel) {
   const clean = typeof rawModel === 'string' ? rawModel.trim() : '';
   if (!clean || clean === CUSTOM_MODEL_VALUE) {
     return getDefaultModelForProvider(feature, providerId);
   }
-  // Allow reasonable model slugs (letters, digits, dot, dash, underscore, slash, colon)
-  if (clean.length <= 120 && /^[A-Za-z0-9._:/-]+$/.test(clean)) {
+  // Allow reasonable model slugs (letters, digits, dot, dash, underscore, slash, colon), reject URLs
+  if (clean.length <= 120 && MODEL_ID_SLUG_RE.test(clean) && !MODEL_URL_PREFIX_RE.test(clean)) {
     return clean;
   }
   return getDefaultModelForProvider(feature, providerId);
+}
+
+/**
+ * Assess a custom (or selected) model ID before saving or testing:
+ * - Stage 1 (format): blocks invalid slugs/URLs/spaces with `status: 'error'`
+ * - Stage 2 (role): uses lightweight role patterns (no model blacklists) to return
+ *   `status: 'warn'` when a model looks mismatched for AI Sync (STT) vs AI Chunk (text),
+ *   allowing save while warning the user clearly.
+ */
+export function assessCustomModelCompatibility(feature, providerId, rawModel) {
+  const feat = feature === 'sync' ? 'sync' : 'chunk';
+  const pid = normalizeProviderId(feat, providerId);
+  const clean = typeof rawModel === 'string' ? rawModel.trim() : '';
+
+  if (!clean || clean === CUSTOM_MODEL_VALUE) {
+    return {
+      status: 'error',
+      code: 'empty',
+      message: t('apiFeedbackEnterCustomModel', undefined, 'Please enter a custom model ID.'),
+    };
+  }
+
+  if (clean.length > 120 || !MODEL_ID_SLUG_RE.test(clean) || MODEL_URL_PREFIX_RE.test(clean)) {
+    return {
+      status: 'error',
+      code: 'invalid-format',
+      message: t(
+        'apiModelInvalidFormat',
+        undefined,
+        'Invalid model ID format. Use only letters, numbers, and ._:/- without spaces.'
+      ),
+    };
+  }
+
+  if (isPresetModel(feat, pid, clean)) {
+    return { status: 'ok', code: 'preset', message: '' };
+  }
+
+  if (feat === 'chunk' && pid === 'openrouter' && !clean.includes('/')) {
+    return {
+      status: 'warn',
+      code: 'openrouter-no-slash',
+      message: t(
+        'apiModelOpenRouterFormatHint',
+        undefined,
+        "OpenRouter model IDs usually use 'provider/model' format (e.g. openai/gpt-4.1-nano)."
+      ),
+    };
+  }
+
+  if (feat === 'sync') {
+    if ((pid === 'openai' || pid === 'groq') && !SYNC_STT_ALLOW_RE.test(clean)) {
+      return {
+        status: 'warn',
+        code: 'sync-role-mismatch',
+        message: t(
+          'apiModelSyncRoleWarn',
+          [clean],
+          "AI Sync requires a speech-to-text (STT) model. '$1' may fail when running AI Sync."
+        ),
+      };
+    }
+    if (pid === 'gemini' && GEMINI_NON_SYNC_RE.test(clean)) {
+      return {
+        status: 'warn',
+        code: 'sync-role-mismatch',
+        message: t(
+          'apiModelSyncRoleWarn',
+          [clean],
+          "AI Sync requires a speech-to-text (STT) model. '$1' may fail when running AI Sync."
+        ),
+      };
+    }
+    return { status: 'ok', code: 'compatible', message: '' };
+  }
+
+  if (CHUNK_NON_TEXT_RE.test(clean)) {
+    return {
+      status: 'warn',
+      code: 'chunk-role-mismatch',
+      message: t(
+        'apiModelChunkRoleWarn',
+        [clean],
+        "AI Chunk requires a text model. '$1' looks like an audio or specialized model and may fail."
+      ),
+    };
+  }
+
+  return { status: 'ok', code: 'compatible', message: '' };
 }
 
 export function getProviderOrigin(providerId) {

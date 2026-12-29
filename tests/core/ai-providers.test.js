@@ -9,6 +9,7 @@ import {
   DEFAULT_AI_SYNC_PROVIDER,
   DEFAULT_CHUNK_PROVIDER,
   OPTIONAL_AI_HOST_PERMISSIONS,
+  assessCustomModelCompatibility,
   getDefaultModelForProvider,
   getModelsForProvider,
   getProviderMeta,
@@ -18,6 +19,7 @@ import {
   providerNeedsOptionalPermission,
   sanitizeModelId,
 } from '../../src/core/ai-providers.js';
+import { formatProviderApiError } from '../../src/background/providers/shared.js';
 import { buildManifestObject } from '../../scripts/build-manifest.mjs';
 
 test('AI Sync and AI Chunk default to Gemini and enforce feature-specific provider isolation', () => {
@@ -106,4 +108,69 @@ test('buildManifestObject keeps static host_permissions intact and emits optiona
       );
     }
   }
+});
+
+test('assessCustomModelCompatibility validates format errors and feature-role warnings without blacklists', () => {
+  // Stage 1: Format errors (blocks save & test)
+  assert.equal(assessCustomModelCompatibility('sync', 'groq', '').status, 'error');
+  assert.equal(assessCustomModelCompatibility('sync', 'groq', 'llama 3.3').code, 'invalid-format');
+  assert.equal(assessCustomModelCompatibility('chunk', 'openai', '한글모델').code, 'invalid-format');
+  assert.equal(
+    assessCustomModelCompatibility('chunk', 'openai', 'https://api.openai.com/v1/models').code,
+    'invalid-format'
+  );
+  assert.equal(assessCustomModelCompatibility('chunk', 'openai', 'a'.repeat(121)).code, 'invalid-format');
+
+  // Stage 2: AI Sync role assessment
+  // Groq/OpenAI allow-pattern: future whisper/transcribe/stt models pass; text models warn
+  assert.equal(assessCustomModelCompatibility('sync', 'groq', 'whisper-large-v4').status, 'ok');
+  assert.equal(assessCustomModelCompatibility('sync', 'openai', 'gpt-4o-transcribe').status, 'ok');
+  assert.equal(assessCustomModelCompatibility('sync', 'groq', 'llama-3.3-70b-versatile').status, 'warn');
+  assert.equal(
+    assessCustomModelCompatibility('sync', 'groq', 'openai/gpt-oss-120b').code,
+    'sync-role-mismatch'
+  );
+  // Gemini multimodal models pass; non-audio specialized models warn
+  assert.equal(assessCustomModelCompatibility('sync', 'gemini', 'gemini-4-flash').status, 'ok');
+  assert.equal(assessCustomModelCompatibility('sync', 'gemini', 'imagen-3.0').status, 'warn');
+  assert.equal(assessCustomModelCompatibility('sync', 'gemini', 'text-embedding-004').status, 'warn');
+
+  // Stage 2: AI Chunk role assessment
+  assert.equal(assessCustomModelCompatibility('chunk', 'openai', 'gpt-5-mini').status, 'ok');
+  assert.equal(assessCustomModelCompatibility('chunk', 'openai', 'whisper-1').code, 'chunk-role-mismatch');
+  assert.equal(assessCustomModelCompatibility('chunk', 'anthropic', 'claude-sonnet-4-6').status, 'ok');
+  assert.equal(
+    assessCustomModelCompatibility('chunk', 'openrouter', 'deepseek/deepseek-r1:free').status,
+    'ok'
+  );
+  // OpenRouter missing provider/model slash -> warn hint
+  assert.equal(
+    assessCustomModelCompatibility('chunk', 'openrouter', 'gpt-4.1-nano').code,
+    'openrouter-no-slash'
+  );
+});
+
+test('formatProviderApiError appends compatibility guidance on 404 and model-related 400 errors', () => {
+  const err404 = formatProviderApiError(
+    'Groq',
+    404,
+    JSON.stringify({ error: { message: 'The model whisper-typo does not exist' } })
+  );
+  assert.match(err404, /404/);
+  assert.match(err404, /AI Sync \(STT\)|싱크\(STT\)/);
+
+  const err400Model = formatProviderApiError(
+    'Groq',
+    400,
+    JSON.stringify({ error: { message: 'Model llama-3.3-70b-versatile is decommissioned or does not support audio' } })
+  );
+  assert.match(err400Model, /400/);
+  assert.match(err400Model, /AI Sync \(STT\)|싱크\(STT\)/);
+
+  const err401 = formatProviderApiError(
+    'OpenAI',
+    401,
+    JSON.stringify({ error: { message: 'Incorrect API key' } })
+  );
+  assert.doesNotMatch(err401, /AI Sync \(STT\)|싱크\(STT\)/);
 });

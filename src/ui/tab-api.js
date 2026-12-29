@@ -9,6 +9,7 @@ import {
   CUSTOM_MODEL_VALUE,
   DEFAULT_AI_SYNC_PROVIDER,
   DEFAULT_CHUNK_PROVIDER,
+  assessCustomModelCompatibility,
   findModelMeta,
   getDefaultModelForProvider,
   getModelsForProvider,
@@ -463,11 +464,18 @@ export class ApiTab {
         : meta.customModelPlaceholderChunk || 'model-id';
 
     if (isCustom) {
-      descEl.textContent = t(
-        'apiModelCustomDesc',
-        [meta.displayName],
-        `Enter any supported ${meta.displayName} model ID directly.`
-      );
+      descEl.textContent =
+        feature === 'sync'
+          ? t(
+              'apiModelCustomDescSync',
+              [meta.displayName],
+              `Enter a supported ${meta.displayName} speech-to-text (STT) model ID directly.`
+            )
+          : t(
+              'apiModelCustomDescChunk',
+              [meta.displayName],
+              `Enter a supported ${meta.displayName} text model ID directly.`
+            );
       return;
     }
 
@@ -1180,7 +1188,8 @@ export class ApiTab {
     const provider = this._selectedChunkProvider;
     const selectedModel = this._getEffectiveChunkModel();
     const enteredKey = this._chunkKeyInput.value.trim();
-    if (!selectedModel) return;
+    const assessment = assessCustomModelCompatibility('chunk', provider, selectedModel);
+    if (assessment.status === 'error') return;
     if (
       this._onSaveChunkConfig &&
       (provider !== this._lastSavedChunkProvider ||
@@ -1202,11 +1211,9 @@ export class ApiTab {
     const provider = this._selectedSyncProvider;
     const apiKey = this._keyInput.value.trim();
     const model = this._getEffectiveSyncModel();
-    if (!model) {
-      this.showNotice(
-        t('apiFeedbackEnterCustomModel', undefined, 'Please enter a custom model ID.'),
-        'error'
-      );
+    const assessment = assessCustomModelCompatibility('sync', provider, model);
+    if (assessment.status === 'error') {
+      this.showNotice(assessment.message, 'error');
       return;
     }
 
@@ -1227,12 +1234,15 @@ export class ApiTab {
     this._lastSavedSyncProvider = provider;
     this._lastSavedKey = apiKey;
     this._lastSavedModel = model;
-    this.showNotice(
-      apiKey
-        ? t('apiFeedbackSaved', undefined, 'API key and model settings saved.')
-        : t('apiFeedbackCleared', undefined, 'API key cleared.'),
-      apiKey ? 'ok' : 'info'
-    );
+
+    const baseMsg = apiKey
+      ? t('apiFeedbackSaved', undefined, 'API key and model settings saved.')
+      : t('apiFeedbackCleared', undefined, 'API key cleared.');
+    if (assessment.status === 'warn') {
+      this.showNotice(`${baseMsg}\n${assessment.message}`, 'warn');
+    } else {
+      this.showNotice(baseMsg, apiKey ? 'ok' : 'info');
+    }
   }
 
   async _handleTestSync() {
@@ -1248,11 +1258,9 @@ export class ApiTab {
       );
       return;
     }
-    if (!model) {
-      this.showNotice(
-        t('apiFeedbackEnterCustomModel', undefined, 'Please enter a custom model ID.'),
-        'error'
-      );
+    const assessment = assessCustomModelCompatibility('sync', provider, model);
+    if (assessment.status === 'error') {
+      this.showNotice(assessment.message, 'error');
       return;
     }
 
@@ -1274,10 +1282,28 @@ export class ApiTab {
     try {
       const res = await this._onTestConnection({ provider, feature: 'sync', apiKey, model });
       if (res && res.ok) {
-        this.showNotice(
-          t('apiFeedbackTestOk', [`${meta.shortName} · ${res.model || model}`, String(res.latencyMs)], 'Connected · $1 ($2ms)'),
-          'ok'
-        );
+        if (assessment.status === 'warn' && assessment.code === 'sync-role-mismatch') {
+          this.showNotice(
+            t(
+              'apiFeedbackTestSyncWarn',
+              [String(res.latencyMs)],
+              'Key and model verified ($1ms), but AI Sync requires a speech-to-text (STT) model. Running AI Sync may fail.'
+            ),
+            'warn'
+          );
+        } else if (assessment.status === 'warn') {
+          const okMsg = t(
+            'apiFeedbackTestOk',
+            [`${meta.shortName} · ${res.model || model}`, String(res.latencyMs)],
+            'Connected · $1 ($2ms)'
+          );
+          this.showNotice(`${okMsg}\n${assessment.message}`, 'warn');
+        } else {
+          this.showNotice(
+            t('apiFeedbackTestOk', [`${meta.shortName} · ${res.model || model}`, String(res.latencyMs)], 'Connected · $1 ($2ms)'),
+            'ok'
+          );
+        }
       } else {
         this.showNotice(
           res?.error || t('apiFeedbackTestFail', undefined, 'Connection test failed.'),
@@ -1304,11 +1330,9 @@ export class ApiTab {
       );
       return;
     }
-    if (!model) {
-      this.showNotice(
-        t('apiFeedbackEnterCustomModel', undefined, 'Please enter a custom model ID.'),
-        'error'
-      );
+    const assessment = assessCustomModelCompatibility('sync', provider, model);
+    if (assessment.status === 'error') {
+      this.showNotice(assessment.message, 'error');
       return;
     }
 
@@ -1353,11 +1377,9 @@ export class ApiTab {
     const provider = this._selectedChunkProvider;
     const apiKey = this._chunkKeyInput.value.trim();
     const model = this._getEffectiveChunkModel();
-    if (!model) {
-      this.showChunkNotice(
-        t('apiFeedbackEnterCustomModel', undefined, 'Please enter a custom model ID.'),
-        'error'
-      );
+    const assessment = assessCustomModelCompatibility('chunk', provider, model);
+    if (assessment.status === 'error') {
+      this.showChunkNotice(assessment.message, 'error');
       return;
     }
 
@@ -1378,16 +1400,19 @@ export class ApiTab {
     this._lastSavedChunkProvider = provider;
     this._lastSavedChunkKey = apiKey;
     this._lastSavedChunkModel = model;
-    this.showChunkNotice(
-      apiKey
-        ? t('apiFeedbackChunkSaved', undefined, 'Chunk API key and model settings saved.')
-        : t(
-            'apiFeedbackChunkCleared',
-            undefined,
-            'Chunk API key cleared (using built-in dictionary fallback).'
-          ),
-      apiKey ? 'ok' : 'info'
-    );
+
+    const baseMsg = apiKey
+      ? t('apiFeedbackChunkSaved', undefined, 'Chunk API key and model settings saved.')
+      : t(
+          'apiFeedbackChunkCleared',
+          undefined,
+          'Chunk API key cleared (using built-in dictionary fallback).'
+        );
+    if (assessment.status === 'warn') {
+      this.showChunkNotice(`${baseMsg}\n${assessment.message}`, 'warn');
+    } else {
+      this.showChunkNotice(baseMsg, apiKey ? 'ok' : 'info');
+    }
   }
 
   async _handleTestChunk() {
@@ -1403,11 +1428,9 @@ export class ApiTab {
       );
       return;
     }
-    if (!model) {
-      this.showChunkNotice(
-        t('apiFeedbackEnterCustomModel', undefined, 'Please enter a custom model ID.'),
-        'error'
-      );
+    const assessment = assessCustomModelCompatibility('chunk', provider, model);
+    if (assessment.status === 'error') {
+      this.showChunkNotice(assessment.message, 'error');
       return;
     }
 
@@ -1429,10 +1452,16 @@ export class ApiTab {
     try {
       const res = await this._onTestConnection({ provider, feature: 'chunk', apiKey, model });
       if (res && res.ok) {
-        this.showChunkNotice(
-          t('apiFeedbackTestOk', [`${meta.shortName} · ${res.model || model}`, String(res.latencyMs)], 'Connected · $1 ($2ms)'),
-          'ok'
+        const okMsg = t(
+          'apiFeedbackTestOk',
+          [`${meta.shortName} · ${res.model || model}`, String(res.latencyMs)],
+          'Connected · $1 ($2ms)'
         );
+        if (assessment.status === 'warn') {
+          this.showChunkNotice(`${okMsg}\n${assessment.message}`, 'warn');
+        } else {
+          this.showChunkNotice(okMsg, 'ok');
+        }
       } else {
         this.showChunkNotice(
           res?.error || t('apiFeedbackTestFail', undefined, 'Connection test failed.'),
