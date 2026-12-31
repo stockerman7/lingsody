@@ -1,7 +1,8 @@
 // Persistent user settings stored in chrome.storage.local under unified v2 schema (`lp_settings_v2`).
-// Global shared preferences (subtitle styles, hotkeys, AI/Chunk API credentials/models, list UI)
+// Global shared preferences (subtitle styles, hotkeys, AI/Chunk API credentials/models, list text size)
 // are shared across OTT platforms, while per-platform playback & learning state (enabled, track overrides,
-// aiSyncEnabled, chunkEnabled, chunkFilter, rhythm) are strictly isolated under `platforms[platformId]`.
+// showSecondaryInList, aiSyncEnabled, chunkEnabled, autoPreprocess, promptOnCachedEpisode, chunkFilter, rhythm)
+// are strictly isolated under `platforms[platformId]`.
 
 import { t } from '../core/i18n.js';
 import {
@@ -203,6 +204,7 @@ export const DEFAULT_SECONDARY_STYLE = {
 
 export const DEFAULT_PLATFORM_OVERRIDES = {
   enabled: true,
+  showSecondaryInList: true,
   primary: {
     language: '', // '' = auto (English preferred, else first non-forced track)
     hidden: false,
@@ -216,6 +218,8 @@ export const DEFAULT_PLATFORM_OVERRIDES = {
   aiSyncEnabled: DEFAULT_AI_SYNC.enabled,
   aiSyncEnabledEpisodeKey: DEFAULT_AI_SYNC.enabledEpisodeKey,
   chunkEnabled: false,
+  autoPreprocess: DEFAULT_CHUNK_API.autoPreprocess,
+  promptOnCachedEpisode: DEFAULT_CHUNK_API.promptOnCachedEpisode,
   chunkFilter: {
     preset: DEFAULT_CHUNK_FILTER.preset,
     categories: { ...DEFAULT_CHUNK_FILTER.categories },
@@ -434,14 +438,6 @@ function sanitizeChunkApi(raw) {
     model: active.model,
     apiKey: active.apiKey,
     providerConfigs,
-    autoPreprocess:
-      typeof src.autoPreprocess === 'boolean'
-        ? src.autoPreprocess
-        : DEFAULT_CHUNK_API.autoPreprocess,
-    promptOnCachedEpisode:
-      typeof src.promptOnCachedEpisode === 'boolean'
-        ? src.promptOnCachedEpisode
-        : DEFAULT_CHUNK_API.promptOnCachedEpisode,
     searchTabMode: src.searchTabMode === 'new' ? 'new' : 'reuse',
   };
 }
@@ -549,6 +545,13 @@ export function extractPlatformOverrides(raw, legacyFallbacks = null) {
         ? fb.enabled
         : DEFAULT_PLATFORM_OVERRIDES.enabled;
 
+  const showSecondaryInList =
+    typeof src.showSecondaryInList === 'boolean'
+      ? src.showSecondaryInList
+      : typeof fb.showSecondaryInList === 'boolean'
+        ? fb.showSecondaryInList
+        : DEFAULT_PLATFORM_OVERRIDES.showSecondaryInList;
+
   const aiSyncEnabled =
     typeof src.aiSyncEnabled === 'boolean'
       ? src.aiSyncEnabled
@@ -575,6 +578,24 @@ export function extractPlatformOverrides(raw, legacyFallbacks = null) {
         ? fb.chunkEnabled
         : DEFAULT_PLATFORM_OVERRIDES.chunkEnabled;
 
+  const autoPreprocess =
+    typeof src.autoPreprocess === 'boolean'
+      ? src.autoPreprocess
+      : src.chunkApi && typeof src.chunkApi.autoPreprocess === 'boolean'
+        ? src.chunkApi.autoPreprocess
+        : typeof fb.autoPreprocess === 'boolean'
+          ? fb.autoPreprocess
+          : DEFAULT_PLATFORM_OVERRIDES.autoPreprocess;
+
+  const promptOnCachedEpisode =
+    typeof src.promptOnCachedEpisode === 'boolean'
+      ? src.promptOnCachedEpisode
+      : src.chunkApi && typeof src.chunkApi.promptOnCachedEpisode === 'boolean'
+        ? src.chunkApi.promptOnCachedEpisode
+        : typeof fb.promptOnCachedEpisode === 'boolean'
+          ? fb.promptOnCachedEpisode
+          : DEFAULT_PLATFORM_OVERRIDES.promptOnCachedEpisode;
+
   const rawChunkFilter =
     src.chunkFilter && typeof src.chunkFilter === 'object'
       ? src.chunkFilter
@@ -591,11 +612,14 @@ export function extractPlatformOverrides(raw, legacyFallbacks = null) {
 
   return {
     enabled,
+    showSecondaryInList,
     primary: sanitizeTrackOverride(src.primary, DEFAULT_PLATFORM_OVERRIDES.primary),
     secondary: sanitizeTrackOverride(src.secondary, DEFAULT_PLATFORM_OVERRIDES.secondary),
     aiSyncEnabled,
     aiSyncEnabledEpisodeKey,
     chunkEnabled,
+    autoPreprocess,
+    promptOnCachedEpisode,
     chunkFilter: sanitizeChunkFilter(rawChunkFilter),
     rhythm: sanitizeRhythm(rawRhythm),
   };
@@ -607,10 +631,6 @@ function sanitizeSharedSection(rawShared, flatFallback = null) {
   const pick = (key) => (src[key] !== undefined ? src[key] : fb[key]);
 
   return {
-    showSecondaryInList:
-      typeof pick('showSecondaryInList') === 'boolean'
-        ? pick('showSecondaryInList')
-        : DEFAULT_SETTINGS.showSecondaryInList,
     listTextSize: Math.round(clamp(pick('listTextSize'), 1, 3, DEFAULT_SETTINGS.listTextSize)),
     aiSync: sanitizeSharedAiSync(pick('aiSync')),
     chunkApi: sanitizeChunkApi(pick('chunkApi')),
@@ -644,6 +664,10 @@ export function sanitizeSettingsV2(raw) {
     isV2Shape && src.shared && typeof src.shared === 'object' ? src.shared : src;
   const legacyFallbacks = {
     enabled: typeof legacySrc.enabled === 'boolean' ? legacySrc.enabled : undefined,
+    showSecondaryInList:
+      typeof legacySrc.showSecondaryInList === 'boolean'
+        ? legacySrc.showSecondaryInList
+        : undefined,
     aiSyncEnabled:
       legacySrc.aiSync && typeof legacySrc.aiSync.enabled === 'boolean'
         ? legacySrc.aiSync.enabled
@@ -654,6 +678,18 @@ export function sanitizeSettingsV2(raw) {
         : undefined,
     chunkEnabled:
       typeof legacySrc.chunkEnabled === 'boolean' ? legacySrc.chunkEnabled : undefined,
+    autoPreprocess:
+      legacySrc.chunkApi && typeof legacySrc.chunkApi.autoPreprocess === 'boolean'
+        ? legacySrc.chunkApi.autoPreprocess
+        : typeof legacySrc.autoPreprocess === 'boolean'
+          ? legacySrc.autoPreprocess
+          : undefined,
+    promptOnCachedEpisode:
+      legacySrc.chunkApi && typeof legacySrc.chunkApi.promptOnCachedEpisode === 'boolean'
+        ? legacySrc.chunkApi.promptOnCachedEpisode
+        : typeof legacySrc.promptOnCachedEpisode === 'boolean'
+          ? legacySrc.promptOnCachedEpisode
+          : undefined,
     chunkFilter:
       legacySrc.chunkFilter && typeof legacySrc.chunkFilter === 'object'
         ? legacySrc.chunkFilter
@@ -672,9 +708,14 @@ export function sanitizeSettingsV2(raw) {
   } else if (
     !isV2Shape &&
     (src.enabled !== undefined ||
+      src.showSecondaryInList !== undefined ||
       src.primary ||
       src.secondary ||
       src.chunkEnabled !== undefined ||
+      src.autoPreprocess !== undefined ||
+      (src.chunkApi && typeof src.chunkApi.autoPreprocess === 'boolean') ||
+      src.promptOnCachedEpisode !== undefined ||
+      (src.chunkApi && typeof src.chunkApi.promptOnCachedEpisode === 'boolean') ||
       src.chunkFilter !== undefined ||
       src.rhythm !== undefined ||
       (src.aiSync && typeof src.aiSync.enabled === 'boolean'))
@@ -682,9 +723,15 @@ export function sanitizeSettingsV2(raw) {
     platforms[FALLBACK_PLATFORM_BUCKET] = extractPlatformOverrides(src);
   }
 
-  // If upgrading a legacy v2 doc whose global `shared.enabled` was explicitly false,
-  // preserve OFF across all registered platforms that don't have an explicit bucket yet.
-  if (isV2Shape && legacyFallbacks.enabled === false) {
+  // If upgrading a legacy v2 doc whose global `shared.enabled` or chunk toggles
+  // were explicitly false, preserve false across all registered platforms without an explicit bucket yet.
+  if (
+    isV2Shape &&
+    (legacyFallbacks.enabled === false ||
+      legacyFallbacks.showSecondaryInList === false ||
+      legacyFallbacks.autoPreprocess === false ||
+      legacyFallbacks.promptOnCachedEpisode === false)
+  ) {
     for (const rawPid of getPlatformIds()) {
       const pid = normalizePlatformId(rawPid);
       if (pid && !platforms[pid]) {
@@ -747,7 +794,7 @@ export function mergePlatformSettings(v2OrFlat, platformId = '') {
   return {
     enabled: override.enabled,
     chunkEnabled: override.chunkEnabled,
-    showSecondaryInList: v2.shared.showSecondaryInList,
+    showSecondaryInList: override.showSecondaryInList,
     listTextSize: v2.shared.listTextSize,
     aiSync: {
       ...v2.shared.aiSync,
@@ -758,6 +805,8 @@ export function mergePlatformSettings(v2OrFlat, platformId = '') {
     chunkApi: {
       ...v2.shared.chunkApi,
       providerConfigs: cloneProviderConfigs(v2.shared.chunkApi.providerConfigs),
+      autoPreprocess: override.autoPreprocess,
+      promptOnCachedEpisode: override.promptOnCachedEpisode,
     },
     chunkFilter: {
       preset: override.chunkFilter.preset,
@@ -916,7 +965,6 @@ export class SettingsStore {
     const nextPlatforms = { ...this._v2.platforms };
 
     for (const key of [
-      'showSecondaryInList',
       'listTextSize',
       'hotkeys',
       'primaryStyle',
@@ -927,16 +975,35 @@ export class SettingsStore {
       }
     }
 
-    if (src.chunkApi && typeof src.chunkApi === 'object') {
-      nextShared.chunkApi = mergeAiConfigPatch('chunk', nextShared.chunkApi, src.chunkApi);
-    }
-
     const ensureBucket = () => {
       if (!nextPlatforms[targetPid]) {
         nextPlatforms[targetPid] = extractPlatformOverrides(null);
       }
       return nextPlatforms[targetPid];
     };
+
+    if (typeof src.showSecondaryInList === 'boolean') {
+      const prevBucket = ensureBucket();
+      nextPlatforms[targetPid] = {
+        ...prevBucket,
+        showSecondaryInList: src.showSecondaryInList,
+      };
+    }
+
+    if (src.chunkApi && typeof src.chunkApi === 'object') {
+      const { autoPreprocess, promptOnCachedEpisode, ...sharedChunkPatch } = src.chunkApi;
+      if (Object.keys(sharedChunkPatch).length > 0) {
+        nextShared.chunkApi = mergeAiConfigPatch('chunk', nextShared.chunkApi, sharedChunkPatch);
+      }
+      if (typeof autoPreprocess === 'boolean' || typeof promptOnCachedEpisode === 'boolean') {
+        const prevBucket = ensureBucket();
+        nextPlatforms[targetPid] = {
+          ...prevBucket,
+          ...(typeof autoPreprocess === 'boolean' ? { autoPreprocess } : {}),
+          ...(typeof promptOnCachedEpisode === 'boolean' ? { promptOnCachedEpisode } : {}),
+        };
+      }
+    }
 
     if (typeof src.enabled === 'boolean') {
       const prevBucket = ensureBucket();
@@ -1036,16 +1103,9 @@ export class SettingsStore {
     return this.update({ aiSync: src }, platformId);
   }
 
-  async updateChunkApi(patch) {
-    this._applyV2({
-      ...this._v2,
-      shared: {
-        ...this._v2.shared,
-        chunkApi: mergeAiConfigPatch('chunk', this._v2.shared.chunkApi, patch),
-      },
-    });
-    await this._persist();
-    return this._state;
+  async updateChunkApi(patch, platformId = '') {
+    const src = patch && typeof patch === 'object' ? patch : {};
+    return this.update({ chunkApi: src }, platformId);
   }
 
   async updateChunkFilter(patch, platformId = '') {

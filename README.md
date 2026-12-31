@@ -16,7 +16,7 @@
 
 - **지원 OTT**: **Disney+** (`https://*.disneyplus.com/*`) · **Netflix** (`https://www.netflix.com/*`)
 - **동적 플랫폼 테마**: 현재 활성 탭에 맞춰 사이드 패널 포인트 컬러와 배지가 자동 전환됩니다 (`Lingsody · Disney+` 민트/틸 / `Lingsody · Netflix` 레드).
-- **플랫폼별 학습 설정 & ON/OFF 격리 (`lp_settings_v2`)**: 플랫폼별 확장 전원(`enabled`), 주/보조 자막 언어·위치·가림, `AI Sync`, `AI Chunk`, 청크 표시 필터, 리듬 설정은 Disney+와 Netflix별로 독립 저장되며, API 키·단축키·공통 스타일은 공유됩니다. (툴바 아이콘 클릭 및 `Alt+Shift+L`은 지원 OTT 탭에서 해당 플랫폼만 전환하며 일반 웹 탭에서는 무시됩니다.)
+- **플랫폼별 학습 설정 & ON/OFF 격리 (`lp_settings_v2`)**: 플랫폼별 확장 전원(`enabled`), 주/보조 자막 언어·위치·가림, 대본 리스트 보조 자막 표시(`showSecondaryInList`), `AI Sync`, `AI Chunk`, 새 구간 청크 자동 분석(`autoPreprocess`), 재시청 청크 확인 묻기(`promptOnCachedEpisode`), 청크 표시 필터, 리듬 설정은 Disney+와 Netflix별로 독립 저장되며, API 키·단축키·공통 스타일은 공유됩니다. (툴바 아이콘 클릭 및 `Alt+Shift+L`은 지원 OTT 탭에서 해당 플랫폼만 전환하며 일반 웹 탭에서는 무시됩니다.)
 - **멀티탭 독립 제어**: Disney+와 Netflix 탭을 동시에 열어 두어도 탭별 사이드 패널·오디오 캡처·스토리지가 서로 간섭하지 않습니다.
 - **공정 할당 캐시 (Fair-Share Quota)**: 통합 7.5MB / 최대 200편 청크 LRU 캐시 내에서 플랫폼당 최소 3.0MB / 80편을 보장해 한쪽 OTT의 캐시가 다른 쪽 캐시를 밀어내지 않습니다.
 
@@ -103,7 +103,7 @@ git clone git@github.com:stockerman7/lingsody.git
 # 통합(Disney+ & Netflix) 매니페스트 생성
 npm run build:manifest
 
-# 통합 CWS 제출용 ZIP 패키징 -> dist/lingsody-unified-v1.5.1.zip
+# 통합 CWS 제출용 ZIP 패키징 -> dist/lingsody-unified-v1.5.2.zip
 npm run package
 ```
 
@@ -129,7 +129,7 @@ npm run package
 │   ├── offscreen/               # 탭 오디오 캡처용 Offscreen Document
 │   ├── sidepanel/               # Chrome Side Panel 컨트롤러, focus-guard.js, 스타일
 │   └── ui/                      # Shadow DOM 오버레이, 청크 팝업, 재시청 모달, 플로팅 트리거, 4개 탭 UI
-└── tests/                       # Node 내장 테스트 러너 기반 단위 테스트 (144개)
+└── tests/                       # Node 내장 테스트 러너 기반 단위 테스트 (145개)
 ```
 
 ---
@@ -146,7 +146,7 @@ npm run verify
 2. **Trusted Types CSP**: `src/` 전역 `innerHTML` / `outerHTML` / `insertAdjacentHTML` **0건**
 3. **플랫폼 어댑터 격리**: 공통 계층에서 `platforms/disney` 또는 `platforms/netflix` 직접 import **0건**
 4. **다국어 패리티**: `_locales/{en,ko}/messages.json` **453/453 키** 및 플레이스홀더 1:1 일치 + Chromium `MessageBundle` 문법 검증
-5. **단위 테스트**: `npm test` **144 / 144 통과** (17개 테스트 파일)
+5. **단위 테스트**: `npm test` **145 / 145 통과** (17개 테스트 파일)
 
 ---
 

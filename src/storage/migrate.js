@@ -72,6 +72,17 @@ function convertV1SettingsToV2(v1) {
       ? pickKeys(v1.aiSync, ['apiKey', 'model', 'modelExplicitlyChosen'])
       : null;
 
+  const sharedChunkApi =
+    v1.chunkApi && typeof v1.chunkApi === 'object'
+      ? pickKeys(v1.chunkApi, [
+          'provider',
+          'model',
+          'apiKey',
+          'providerConfigs',
+          'searchTabMode',
+        ])
+      : null;
+
   const shared = {
     primaryStyle: pickKeys(v1.primary, TRACK_STYLE_KEYS),
     secondaryStyle: pickKeys(v1.secondary, TRACK_STYLE_KEYS),
@@ -79,8 +90,11 @@ function convertV1SettingsToV2(v1) {
   if (sharedAiSync && Object.keys(sharedAiSync).length > 0) {
     shared.aiSync = sharedAiSync;
   }
+  if (sharedChunkApi && Object.keys(sharedChunkApi).length > 0) {
+    shared.chunkApi = sharedChunkApi;
+  }
 
-  for (const key of ['showSecondaryInList', 'listTextSize', 'chunkApi', 'hotkeys']) {
+  for (const key of ['listTextSize', 'hotkeys']) {
     if (v1[key] !== undefined) {
       shared[key] = v1[key];
     }
@@ -94,8 +108,17 @@ function convertV1SettingsToV2(v1) {
     if (typeof v1.enabled === 'boolean') {
       bucket.enabled = v1.enabled;
     }
+    if (typeof v1.showSecondaryInList === 'boolean') {
+      bucket.showSecondaryInList = v1.showSecondaryInList;
+    }
     if (typeof v1.chunkEnabled === 'boolean') {
       bucket.chunkEnabled = v1.chunkEnabled;
+    }
+    if (v1.chunkApi && typeof v1.chunkApi.autoPreprocess === 'boolean') {
+      bucket.autoPreprocess = v1.chunkApi.autoPreprocess;
+    }
+    if (v1.chunkApi && typeof v1.chunkApi.promptOnCachedEpisode === 'boolean') {
+      bucket.promptOnCachedEpisode = v1.chunkApi.promptOnCachedEpisode;
     }
     if (v1.aiSync && typeof v1.aiSync.enabled === 'boolean') {
       bucket.aiSyncEnabled = v1.aiSync.enabled;

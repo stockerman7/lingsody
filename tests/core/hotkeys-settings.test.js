@@ -680,3 +680,74 @@ test('SettingsStore preserves independent per-provider keys/models and migrates 
   assert.equal(store.get().chunkApi.apiKey, 'sk-or-custom');
   assert.equal(store.get().chunkApi.model, 'deepseek/deepseek-r1:free');
 });
+
+test('autoPreprocess, promptOnCachedEpisode, and showSecondaryInList are strictly isolated per platform with seamless legacy shared fallback', async () => {
+  // 1) Legacy v2 doc where autoPreprocess, promptOnCachedEpisode & showSecondaryInList lived under shared
+  const legacyV2 = sanitizeSettingsV2({
+    schemaVersion: 2,
+    shared: {
+      showSecondaryInList: false,
+      chunkApi: {
+        provider: 'gemini',
+        apiKey: 'AIzaTest',
+        autoPreprocess: false,
+        promptOnCachedEpisode: false,
+      },
+    },
+    platforms: {
+      disney: { chunkEnabled: true },
+    },
+  });
+  // Migrated cleanly into per-platform buckets (and removed from shared)
+  assert.equal(legacyV2.shared.showSecondaryInList, undefined);
+  assert.equal(legacyV2.shared.chunkApi.autoPreprocess, undefined);
+  assert.equal(legacyV2.shared.chunkApi.promptOnCachedEpisode, undefined);
+  assert.equal(legacyV2.platforms.disney.showSecondaryInList, false);
+  assert.equal(legacyV2.platforms.netflix.showSecondaryInList, false);
+  assert.equal(legacyV2.platforms.disney.autoPreprocess, false);
+  assert.equal(legacyV2.platforms.netflix.autoPreprocess, false);
+  assert.equal(legacyV2.platforms.disney.promptOnCachedEpisode, false);
+  assert.equal(legacyV2.platforms.netflix.promptOnCachedEpisode, false);
+
+  // 2) Toggling on Disney+ does NOT affect Netflix (and vice versa)
+  const store = new SettingsStore('disney');
+  assert.equal(store.get('disney').showSecondaryInList, true);
+  assert.equal(store.get('netflix').showSecondaryInList, true);
+  assert.equal(store.get('disney').chunkApi.autoPreprocess, true);
+  assert.equal(store.get('netflix').chunkApi.autoPreprocess, true);
+  assert.equal(store.get('disney').chunkApi.promptOnCachedEpisode, true);
+  assert.equal(store.get('netflix').chunkApi.promptOnCachedEpisode, true);
+
+  await store.update({ showSecondaryInList: false });
+  await store.updateChunkApi({ autoPreprocess: false, promptOnCachedEpisode: false });
+  assert.equal(store.get('disney').showSecondaryInList, false);
+  assert.equal(store.get('netflix').showSecondaryInList, true);
+  assert.equal(store.get('disney').chunkApi.autoPreprocess, false);
+  assert.equal(store.get('netflix').chunkApi.autoPreprocess, true);
+  assert.equal(store.get('disney').chunkApi.promptOnCachedEpisode, false);
+  assert.equal(store.get('netflix').chunkApi.promptOnCachedEpisode, true);
+
+  // Switching active platform to Netflix and updating shared chunkApi key preserves per-platform flags
+  store.setPlatformId('netflix');
+  await store.updateChunkApi({ apiKey: 'AIzaSharedKey', autoPreprocess: true, promptOnCachedEpisode: true });
+  assert.equal(store.get('disney').showSecondaryInList, false);
+  assert.equal(store.get('netflix').showSecondaryInList, true);
+  assert.equal(store.get('disney').chunkApi.autoPreprocess, false);
+  assert.equal(store.get('netflix').chunkApi.autoPreprocess, true);
+  assert.equal(store.get('disney').chunkApi.promptOnCachedEpisode, false);
+  assert.equal(store.get('netflix').chunkApi.promptOnCachedEpisode, true);
+  assert.equal(store.get('disney').chunkApi.apiKey, 'AIzaSharedKey');
+  assert.equal(store.get('netflix').chunkApi.apiKey, 'AIzaSharedKey');
+
+  // Updating independently per platform
+  await store.update({ showSecondaryInList: false }, 'netflix');
+  await store.update({ showSecondaryInList: true }, 'disney');
+  await store.updateChunkApi({ autoPreprocess: false, promptOnCachedEpisode: false }, 'netflix');
+  await store.updateChunkApi({ autoPreprocess: true, promptOnCachedEpisode: true }, 'disney');
+  assert.equal(store.get('disney').showSecondaryInList, true);
+  assert.equal(store.get('netflix').showSecondaryInList, false);
+  assert.equal(store.get('disney').chunkApi.autoPreprocess, true);
+  assert.equal(store.get('netflix').chunkApi.autoPreprocess, false);
+  assert.equal(store.get('disney').chunkApi.promptOnCachedEpisode, true);
+  assert.equal(store.get('netflix').chunkApi.promptOnCachedEpisode, false);
+});
