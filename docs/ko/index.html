@@ -201,13 +201,13 @@
         <div class="step-body">
           <span class="step-label">8단계 · YouTube 전용 UX (v1.6.0)</span>
           <h2>YouTube 네이티브 통합 &amp; 자동 자막 문장 정리</h2>
-          <p class="step-summary">YouTube는 크롬 선택적 권한(Opt-In)으로 1회 활성화해 사용하며, 일반 영상(<code>/watch</code>)과 라이브(<code>/live</code>) 플레이어에 맞춰 설계된 전용 기능을 제공합니다(<code>/shorts</code> 제외).</p>
+          <p class="step-summary">YouTube는 원할 때 1회 클릭으로 활성화해 사용할 수 있으며, 일반 영상과 라이브 플레이어에 맞춰 설계된 전용 기능을 제공합니다(Shorts 제외).</p>
           <ol class="callout-list">
-            <li><span class="badge-num">1</span><div><strong>하단 컨트롤 바 3버튼 네이티브 통합</strong> — Disney+·Netflix의 우상단 플로팅 대신, YouTube 하단 컨트롤 바(<code>.ytp-right-controls</code>)에 <code>설정</code> · <code>AI 청크</code> · <code>문장 정리</code> 3개 버튼이 기본 버튼과 동일한 호버 효과·정렬로 통합됩니다.</div></li>
-            <li><span class="badge-num">2</span><div><strong>프레임 내부 고정 &amp; 균형 2줄 문장 정리</strong> — 자막과 토스트가 항상 <code>#movie_player</code> 내부에만 고정(설명 영역 침범 없음)되며, 자동 생성(<code>[Auto]</code>) 자막의 긴 문장은 중앙 쉼표·접속사 기준으로 자연스럽게 2줄 이내 균형 분할됩니다.</div></li>
+            <li><span class="badge-num">1</span><div><strong>하단 컨트롤 바 3버튼 통합</strong> — Disney+·Netflix의 우상단 플로팅 대신, YouTube 영상 하단 컨트롤 바에 <code>설정</code> · <code>AI 청크</code> · <code>문장 정리</code> 3개 버튼이 기본 버튼과 동일한 모양·호버 효과로 자연스럽게 통합됩니다.</div></li>
+            <li><span class="badge-num">2</span><div><strong>영상 화면 내부 고정 &amp; 균형 2줄 문장 정리</strong> — 자막과 안내 문구가 항상 영상 화면 안쪽에만 고정(아래 설명 영역 침범 없음)되며, 자동 생성(<code>[Auto]</code>) 자막의 긴 문장은 쉼표·접속사 기준으로 자연스럽게 2줄 이내로 정리됩니다.</div></li>
             <li><span class="badge-num">3</span><div><strong>새 탭마다 AI 싱크 · AI 청크 기본 OFF 보호</strong> — YouTube 탭을 여러 개 열어도 과도한 API 호출을 막기 위해 새 탭은 항상 <code>OFF</code>로 시작하며, 이미 학습 중인 기존 YouTube 탭의 <code>ON</code> 상태는 건드리지 않고 탭별로 독립 유지됩니다.</div></li>
-            <li><span class="badge-num">4</span><div><strong>주 자막 헤더 <code>문장 정리</code> 토글 &amp; 새 청크 안내</strong> — <code>스타일 &gt; 주 자막</code> 헤더(<code>자막 가리기</code> 옆)나 컨트롤 바 아이콘, 단축키 <kbd>S</kbd>로 0-네트워크 즉시 전환하며, 미분석 <code>[Auto]</code> 영상에서 AI 청크를 새로 켤 때 문장 정리 포함 여부를 먼저 안내합니다.</div></li>
-            <li><span class="badge-num">5</span><div><strong>YouTube 독립 스타일 &amp; 모드별 캐시 분리</strong> — 자막 크기·색상·위치와 대본 <code>Aa</code> 크기가 Disney+·Netflix와 분리 저장되며, 수동(<code>en</code>) · 자동 원본(<code>en-asr</code>) · 자동 문장 정리(<code>en-asr-sent</code>) 청크 캐시도 충돌 없이 따로 보관됩니다.</div></li>
+            <li><span class="badge-num">4</span><div><strong>주 자막 헤더 <code>문장 정리</code> 토글 &amp; 새 청크 안내</strong> — <code>스타일 &gt; 주 자막</code> 헤더(<code>자막 가리기</code> 옆)나 컨트롤 바 아이콘, 단축키 <kbd>S</kbd>로 즉시 전환하며, 처음 분석하는 자동 자막 영상에서 AI 청크를 켤 때 문장 정리 포함 여부를 먼저 안내합니다.</div></li>
+            <li><span class="badge-num">5</span><div><strong>YouTube 독립 스타일 &amp; 모드별 캐시 분리</strong> — 자막 크기·색상·위치와 대본 <code>Aa</code> 크기가 Disney+·Netflix와 분리 저장되며, 직접 등록 자막·자동 자막 원본·문장 정리 모드의 청크 캐시도 충돌 없이 따로 보관됩니다.</div></li>
           </ol>
         </div>
       </section>
@@ -238,24 +238,24 @@
               <td><span class="cmp-tag is-same">공통</span>Disney+ · Netflix의 모든 핵심 학습 기능 100% 동일 제공 (다중 AI 제공자, 0ms 필터, 북마크 반복 하이라이트 고정 포함)</td>
             </tr>
             <tr>
-              <td>활성화 &amp; 권한</td>
-              <td>설치 즉시 자동 활성 (기본 <code>host_permissions</code>)</td>
-              <td><span class="cmp-tag is-yt">선택 활성</span>툴바 아이콘 또는 <code>API &gt; 백업</code>에서 1회 권한 허용(<code>optional_host_permissions</code>) · <code>/watch</code>·<code>/live</code>만 지원(<code>/shorts</code> 제외)</td>
+              <td>활성화 방법</td>
+              <td>설치 즉시 자동 활성화</td>
+              <td><span class="cmp-tag is-yt">선택 활성</span>툴바 아이콘 또는 <code>API &gt; 백업</code>에서 1회 클릭으로 활성화 · 일반 영상·라이브 지원 (Shorts 제외)</td>
             </tr>
             <tr>
               <td>플레이어 제어 버튼</td>
-              <td>우상단 네이티브 아이콘 아래 2버튼 세로 플로팅 (<code>설정</code>, <code>AI 청크</code>)</td>
-              <td><span class="cmp-tag is-yt">네이티브 통합</span>하단 컨트롤 바 <code>.ytp-right-controls</code>에 3버튼 통합 (<code>설정</code>, <code>AI 청크</code>, <code>문장 정리</code>)</td>
+              <td>우상단 아이콘 아래 2버튼 세로 배치 (<code>설정</code>, <code>AI 청크</code>)</td>
+              <td><span class="cmp-tag is-yt">컨트롤 바 통합</span>영상 하단 컨트롤 바에 3버튼 통합 (<code>설정</code>, <code>AI 청크</code>, <code>문장 정리</code>)</td>
             </tr>
             <tr>
               <td>자막 영역 &amp; 테마</td>
-              <td>전체 플레이어 기준 오버레이 · Disney+ 에메랄드 민트 / Netflix 딥 레드</td>
-              <td><span class="cmp-tag is-yt">프레임 고정</span><code>#movie_player</code> 경계 고정(기본/영화관/전체화면·스크롤 추적) + 코랄 레드 테마</td>
+              <td>전체 플레이어 기준 표시 · Disney+ 에메랄드 민트 / Netflix 딥 레드</td>
+              <td><span class="cmp-tag is-yt">화면 내부 고정</span>영상 화면 안쪽에만 자막 고정(기본/영화관/전체화면·스크롤 추적) + 코랄 레드 테마</td>
             </tr>
             <tr>
               <td>자동 자막 문장 정리</td>
-              <td>OTT 공식 정식 자막만 제공 (별도 문장 정리 불필요)</td>
-              <td><span class="cmp-tag is-yt">YouTube 전용</span><code>[Auto]</code> 자막 전용 <code>문장 정리</code> (컨트롤 바 · <code>주 자막</code> 헤더 · <kbd>S</kbd>), 균형 절 분할, 새 청크 ON 시 포함 안내 모달, <code>en</code>/<code>en-asr</code>/<code>en-asr-sent</code> 캐시 분리</td>
+              <td>공식 정식 자막만 제공 (별도 문장 정리 불필요)</td>
+              <td><span class="cmp-tag is-yt">YouTube 전용</span>자동 생성 자막(<code>[Auto]</code>) 전용 <code>문장 정리</code> (컨트롤 바 · <code>주 자막</code> 헤더 · <kbd>S</kbd>), 긴 문장 자동 분할, 새 청크 시작 시 안내 창, 모드별 캐시 분리 저장</td>
             </tr>
             <tr>
               <td>AI 싱크 · 청크 기본 상태</td>

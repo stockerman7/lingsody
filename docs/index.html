@@ -201,13 +201,13 @@
         <div class="step-body">
           <span class="step-label">Step 8 · YouTube Experience (v1.6.0)</span>
           <h2>YouTube Native Controls &amp; Auto-Caption Sentence Reflow</h2>
-          <p class="step-summary">YouTube activates opt-in via Chrome optional permissions on standard watch (<code>/watch</code>) and live (<code>/live</code>) videos (<code>/shorts</code> excluded), pairing the full Lingsody engine with YouTube-specific ergonomics.</p>
+          <p class="step-summary">Enable YouTube anytime in one click for standard videos and live streams (Shorts excluded), pairing the full Lingsody engine with YouTube-specific ergonomics.</p>
           <ol class="callout-list">
-            <li><span class="badge-num">1</span><div><strong>3 Native Bottom Control Bar Buttons</strong> — Instead of top-right floating icons, <code>Settings</code>, <code>AI Chunk</code>, and <code>Sentence Reflow</code> mount natively inside YouTube's <code>.ytp-right-controls</code> with identical hover pills and baseline alignment.</div></li>
-            <li><span class="badge-num">2</span><div><strong>Frame-Pinned Balanced 2-Line Reflow</strong> — Subtitles and toasts stay strictly inside <code>#movie_player</code> across Default, Theater, Fullscreen, and scroll; long auto-generated (<code>[Auto]</code>) sentences split cleanly at midpoint commas/conjunctions into crisp 1–2 line captions.</div></li>
+            <li><span class="badge-num">1</span><div><strong>3 Native Bottom Control Bar Buttons</strong> — Instead of top-right floating icons, <code>Settings</code>, <code>AI Chunk</code>, and <code>Sentence Reflow</code> sit right inside YouTube's bottom player control bar with matching hover effects and alignment.</div></li>
+            <li><span class="badge-num">2</span><div><strong>Frame-Pinned Balanced 2-Line Reflow</strong> — Subtitles and notices stay strictly inside the video frame across Default, Theater, Fullscreen, and scroll; long auto-generated (<code>[Auto]</code>) sentences split naturally at commas and conjunctions into crisp 1–2 line captions.</div></li>
             <li><span class="badge-num">3</span><div><strong>Per-Tab AI Sync &amp; AI Chunk OFF Safeguard</strong> — Every newly opened YouTube tab starts with both <code>AI Sync</code> and <code>AI Chunk</code> OFF to prevent runaway API usage across multiple tabs—without turning off any already-active YouTube study tab.</div></li>
-            <li><span class="badge-num">4</span><div><strong><code>Primary</code> Header Reflow Toggle &amp; Fresh-Chunk Prompt</strong> — Toggle <code>Reflow</code> right beside <code>Hide subtitles</code>, via the control bar icon, or shortcut <kbd>S</kbd> with zero network calls; turning AI Chunk on freshly over <code>[Auto]</code> captions asks whether to enable Sentence Reflow first.</div></li>
-            <li><span class="badge-num">5</span><div><strong>YouTube-Isolated Styles &amp; Cache Keys</strong> — Subtitle styling and <code>Aa</code> list size save independently from Disney+/Netflix, while manual (<code>en</code>), raw ASR (<code>en-asr</code>), and reflowed ASR (<code>en-asr-sent</code>) caches stay strictly isolated.</div></li>
+            <li><span class="badge-num">4</span><div><strong><code>Primary</code> Header Reflow Toggle &amp; Fresh-Chunk Prompt</strong> — Toggle <code>Reflow</code> right beside <code>Hide subtitles</code>, via the control bar icon, or shortcut <kbd>S</kbd> instantly; turning AI Chunk on for a fresh <code>[Auto]</code> video asks whether to enable Sentence Reflow first.</div></li>
+            <li><span class="badge-num">5</span><div><strong>YouTube-Isolated Styles &amp; Mode-Separated Caches</strong> — Subtitle styling and <code>Aa</code> list size save independently from Disney+/Netflix, while manual captions, raw auto-captions, and Sentence Reflow caches stay stored separately.</div></li>
           </ol>
         </div>
       </section>
@@ -239,23 +239,23 @@
             </tr>
             <tr>
               <td>Activation &amp; Scope</td>
-              <td>Active out of the box (static <code>host_permissions</code>)</td>
-              <td><span class="cmp-tag is-yt">Opt-In</span>One-click grant via toolbar icon or <code>API &gt; Backup</code> (<code>optional_host_permissions</code>) · <code>/watch</code> &amp; <code>/live</code> only (<code>/shorts</code> excluded)</td>
+              <td>Active automatically after install</td>
+              <td><span class="cmp-tag is-yt">Opt-In</span>One-click enable via toolbar icon or <code>API &gt; Backup</code> · Standard videos &amp; live streams (Shorts excluded)</td>
             </tr>
             <tr>
               <td>Player Controls</td>
-              <td>2-button vertical floating stack top-right (<code>Settings</code>, <code>AI Chunk</code>)</td>
-              <td><span class="cmp-tag is-yt">Native Bar</span>3 native buttons inside <code>.ytp-right-controls</code> (<code>Settings</code>, <code>AI Chunk</code>, <code>Sentence Reflow</code>)</td>
+              <td>2-button vertical stack top-right (<code>Settings</code>, <code>AI Chunk</code>)</td>
+              <td><span class="cmp-tag is-yt">Control Bar</span>3 integrated buttons in the bottom player control bar (<code>Settings</code>, <code>AI Chunk</code>, <code>Sentence Reflow</code>)</td>
             </tr>
             <tr>
               <td>Overlay Bounds &amp; Theme</td>
               <td>Full-player overlay · Disney+ Emerald Mint / Netflix Deep Red</td>
-              <td><span class="cmp-tag is-yt">Frame-Pinned</span>Strictly pinned to <code>#movie_player</code> (Default, Theater, Fullscreen, scroll) + Coral Red theme</td>
+              <td><span class="cmp-tag is-yt">Frame-Pinned</span>Pinned strictly inside the video frame (Default, Theater, Fullscreen, scroll) + Coral Red theme</td>
             </tr>
             <tr>
               <td>Auto-Caption Reflow</td>
-              <td>Official curated OTT tracks only (no ASR reflow needed)</td>
-              <td><span class="cmp-tag is-yt">YouTube Only</span><code>[Auto]</code> Sentence Reflow (control bar · <code>Primary</code> header · <kbd>S</kbd>), midpoint balanced clause split, fresh-chunk prompt modal, isolated <code>en</code>/<code>en-asr</code>/<code>en-asr-sent</code> caches</td>
+              <td>Official curated subtitle tracks only (no reflow needed)</td>
+              <td><span class="cmp-tag is-yt">YouTube Only</span><code>Sentence Reflow</code> for <code>[Auto]</code> captions (control bar · <code>Primary</code> header · <kbd>S</kbd>), balanced long-sentence splitting, fresh-chunk prompt, separate caches per mode</td>
             </tr>
             <tr>
               <td>AI Sync &amp; Chunk Defaults</td>
