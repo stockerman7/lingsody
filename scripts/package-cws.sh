@@ -39,9 +39,9 @@ cp -R "$ROOT_DIR/src" "$STAGE_DIR/src"
 # Strip non-runtime or cross-platform files for single-target builds
 rm -f "$STAGE_DIR/icons/icon.svg" "$STAGE_DIR/icons/lingsody_icon.png"
 if [[ "$TARGET" == "disney" ]]; then
-  rm -rf "$STAGE_DIR/src/platforms/netflix"
+  rm -rf "$STAGE_DIR/src/platforms/netflix" "$STAGE_DIR/src/platforms/youtube"
 elif [[ "$TARGET" == "netflix" ]]; then
-  rm -rf "$STAGE_DIR/src/platforms/disney"
+  rm -rf "$STAGE_DIR/src/platforms/disney" "$STAGE_DIR/src/platforms/youtube"
 fi
 
 # Remove macOS junk if any

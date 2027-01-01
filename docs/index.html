@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Lingsody — AI Chunk + Dual Subtitles Language Player · User Guide</title>
-  <meta name="description" content="Where language becomes rhythm. Visual user guide for Lingsody on Disney+ and Netflix: dual subtitles, AI Chunk hover dictionary, English prosody pulse, Side Panel transcript, bookmarks, and 0.01s AI auto-sync." />
+  <meta name="description" content="Where language becomes rhythm. Visual user guide for Lingsody on Disney+, Netflix, and opt-in YouTube: dual subtitles, AI Chunk hover dictionary, English prosody pulse, YouTube auto-caption sentence reflow, unlimited IndexedDB cache, JSON backup, Side Panel transcript, bookmarks, and 0.01s AI auto-sync." />
   <link rel="icon" type="image/png" href="assets/icon-128.png" />
   <link rel="stylesheet" href="assets/styles.css" />
 </head>
@@ -14,9 +14,10 @@
       <a class="brand" href="./">
         <img class="brand-icon" src="assets/icon-128.png" alt="Lingsody" />
         <span>Lingsody</span>
-        <span class="version-pill">v1.5.2</span>
+        <span class="version-pill">v1.6.0</span>
       </a>
       <nav class="header-nav" aria-label="Primary navigation">
+        <a href="#platforms">Platforms</a>
         <a href="#shortcuts">Shortcuts</a>
         <a href="#tips">Tips</a>
         <a href="privacy/">Privacy</a>
@@ -35,16 +36,17 @@
         <div class="platform-pills" aria-label="Supported streaming platforms">
           <span class="platform-pill is-disney">Disney+</span>
           <span class="platform-pill is-netflix">Netflix</span>
+          <span class="platform-pill is-youtube">YouTube (Opt-In)</span>
         </div>
       </div>
-      <h1><span class="brand-gradient hero-slogan">Where language becomes rhythm</span>Master real-world English on Disney+ &amp; Netflix</h1>
+      <h1><span class="brand-gradient hero-slogan">Where language becomes rhythm</span>Master real-world English on Disney+, Netflix &amp; YouTube</h1>
       <p class="hero-lead">
-        Combine dual customizable subtitles, an AI-powered English Chunk hover dictionary, spoken English prosody visualization, a synced Side Panel transcript with one-shot shadowing replay, and 0.01-second AI audio sync — all locally in your browser.
+        Combine dual customizable subtitles, an AI-powered English Chunk hover dictionary, spoken English prosody visualization, YouTube auto-caption sentence reflow, unlimited local IndexedDB storage with JSON backup, a synced Side Panel transcript with one-shot shadowing replay, and 0.01-second AI audio sync — all locally in your browser.
       </p>
       <div class="hero-note">
         <span>💡</span>
         <span>
-          <strong>Subtitle &amp; Audio Language Scope:</strong> AI Chunk analysis and hover lookup work with <strong>English primary subtitles</strong> (Rhythm visualization activates when <strong>both spoken audio and primary subtitles are English</strong>), while the <strong>secondary subtitle supports all languages</strong> offered by Disney+ and Netflix.
+          <strong>Subtitle &amp; Audio Language Scope:</strong> AI Chunk analysis and hover lookup work with <strong>English primary subtitles</strong> (Rhythm visualization activates when <strong>both spoken audio and primary subtitles are English</strong>), while the <strong>secondary subtitle supports all languages</strong> offered by Disney+, Netflix, and YouTube.
         </span>
       </div>
       <div class="hero-actions">
@@ -70,11 +72,11 @@
         <div class="step-body">
           <span class="step-label">Step 1 · Getting Started</span>
           <h2>Quick Triggers &amp; Dual Subtitles</h2>
-          <p class="step-summary">Open any movie or episode on Disney+ or Netflix. Lingsody automatically detects the active platform, adapts its accent theme, and places floating controls in the top-right corner.</p>
+          <p class="step-summary">Open any movie or episode on Disney+ or Netflix—or opt in once on YouTube (click the toolbar icon or <code>API &gt; Backup</code>). Lingsody automatically detects the active platform, adapts its accent theme, and integrates controls cleanly into the player.</p>
           <ol class="callout-list">
-            <li><span class="badge-num">1</span><div><strong>Side Panel Button</strong> — Click (or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) to open or close the Side Panel beside the video. Clicking Side Panel switches, buttons, dropdowns, or sliders auto-releases focus so playback hotkeys work right away.</div></li>
+            <li><span class="badge-num">1</span><div><strong>Side Panel Button</strong> — Click (or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) to open or close the Side Panel beside the video. On YouTube, 3 native buttons (<code>Settings</code>, <code>AI Chunk</code>, <code>Sentence Reflow</code>) integrate into the bottom control bar; clicking Side Panel controls auto-releases focus so playback hotkeys work right away.</div></li>
             <li><span class="badge-num">2</span><div><strong>Quick AI Chunk Toggle</strong> — Toggle AI Chunk underlines and hover lookup directly on screen (or press <kbd>C</kbd>).</div></li>
-            <li><span class="badge-num">3</span><div><strong>Secondary Subtitle</strong> — Supports every subtitle language offered by Disney+ and Netflix for instant translation reference.</div></li>
+            <li><span class="badge-num">3</span><div><strong>Secondary Subtitle</strong> — Supports every subtitle language offered by Disney+, Netflix, and YouTube for instant translation reference (auto-disabled on single-track YouTube videos to avoid duplication).</div></li>
             <li><span class="badge-num">4</span><div><strong>Primary Subtitle (English)</strong> — Displays dotted underlines under key phrasal verbs, idioms, spoken expressions, and cultural references.</div></li>
           </ol>
         </div>
@@ -93,7 +95,7 @@
             <li><span class="badge-num">1</span><div><strong>Contextual Lemma &amp; English Meaning</strong> — Displays the dictionary base form (<code>take off</code>) and a crisp 1-line English definition for ESL immersion.</div></li>
             <li><span class="badge-num">2</span><div><strong>Forced-English Google Lookup</strong> — Click <code>? means</code> or the image icon to open Google English definitions or visual search in a single reused tab.</div></li>
             <li><span class="badge-num">3</span><div><strong>Separable Phrasal Verb Support</strong> — Split expressions like <code>took ... off</code> are highlighted together as one connected chunk.</div></li>
-            <li><span class="badge-num">4</span><div><strong>Modifier + Hover &amp; Click</strong> — Hold <kbd>Alt/Opt</kbd> + Hover to analyze &amp; promote any word, <kbd>Shift</kbd> + Hover to remove a chunk, <kbd>Ctrl</kbd> + Hover (macOS &amp; Windows) to clear targeted cache for re-analysis, or <strong>Left-Click</strong> any line for a 1-shot replay.</div></li>
+            <li><span class="badge-num">4</span><div><strong>Modifier + Hover &amp; Click</strong> — Hold <kbd>Alt/Opt</kbd> + Hover to analyze &amp; promote any word, <kbd>Shift</kbd> + Hover to remove a chunk, or <kbd>Ctrl</kbd> + Hover (macOS &amp; Windows) to clear targeted cache for re-analysis. Both <strong>hover auto-pause</strong> and <strong>left-click 1-shot replay</strong> stay active even when <strong>AI Chunk is OFF</strong>.</div></li>
           </ol>
         </div>
       </section>
@@ -108,7 +110,7 @@
           <h2>Synced Cue List, Search &amp; Shadowing Bookmarks</h2>
           <p class="step-summary">Track the entire episode transcript beside the video with automatic centered scrolling and instant click-to-seek.</p>
           <ol class="callout-list">
-            <li><span class="badge-num">1</span><div><strong>Header Switches &amp; Platform Badge</strong> — See the active platform badge (<code>Disney+</code> / <code>Netflix</code>) and toggle <code>ON/OFF</code>, <code>AI Sync</code>, and <code>AI Chunk</code> independently per platform.</div></li>
+            <li><span class="badge-num">1</span><div><strong>Header Switches &amp; Platform Badge</strong> — See the active platform badge (<code>Disney+</code> / <code>Netflix</code> / <code>YouTube</code>) and toggle <code>ON/OFF</code>, <code>AI Sync</code>, and <code>AI Chunk</code> independently per platform.</div></li>
             <li><span class="badge-num">2</span><div><strong>Pinned List Controls</strong> — Dynamic <code>AI Sync</code> / <code>Retry</code> button appears on the left while the 3-step <code>Aa</code> text size slider stays pinned beside Search (<kbd>⌘/Ctrl</kbd>+<kbd>F</kbd>) and Bookmark Filter (<kbd>V</kbd>; <kbd>Alt/Opt</kbd>+Click clears episode stars).</div></li>
             <li><span class="badge-num">3</span><div><strong>Live Transcript Search</strong> — Jump across matching primary or secondary lines with highlights and match counters.</div></li>
             <li><span class="badge-num">4</span><div><strong>Active Cue Card</strong> — Click any line to seek, click <code>↻</code> to align subtitles to that moment, or star lines (<kbd>B</kbd>) for one-shot shadowing clip playback.</div></li>
@@ -128,9 +130,9 @@
           <p class="step-summary">Customize Primary and Secondary subtitles separately with automatic overlap prevention and per-platform language persistence.</p>
           <ol class="callout-list">
             <li><span class="badge-num">1</span><div><strong>Primary / Secondary / Rhythm Switcher</strong> — Configure each subtitle track and English Rhythm visualization independently with live active-status dots.</div></li>
-            <li><span class="badge-num">2</span><div><strong>Per-Platform Language Dropdown</strong> — Pick any language offered by Disney+ or Netflix; each platform remembers its own language, height, and learning toggles independently.</div></li>
-            <li><span class="badge-num">3</span><div><strong>Typography &amp; Box Controls</strong> — Fine-tune size, vertical height, weight, shadow intensity, background opacity, text color, and multi/single-line wrapping.</div></li>
-            <li><span class="badge-num">4</span><div><strong>Drag on Video</strong> — Toggle drag mode to move subtitles smoothly right over the player without vertical collisions.</div></li>
+            <li><span class="badge-num">2</span><div><strong>Per-Platform Language &amp; Style Isolation</strong> — Pick any language offered by Disney+, Netflix, or YouTube; Disney+ and Netflix share subtitle styles &amp; <code>Aa</code> list size, while YouTube stores its own subtitle styles, <code>Aa</code> size, and the <code>Reflow</code> toggle (<kbd>S</kbd>) right inside the <code>Primary</code> card header independently.</div></li>
+            <li><span class="badge-num">3</span><div><strong>Typography &amp; Box Controls</strong> — Fine-tune size, vertical height, weight, shadow intensity, background opacity, text color, and balanced multi/single-line wrapping.</div></li>
+            <li><span class="badge-num">4</span><div><strong>Drag on Video</strong> — Toggle drag mode to move subtitles smoothly right over the player without vertical collisions (switching tabs automatically exits drag mode).</div></li>
           </ol>
         </div>
       </section>
@@ -143,9 +145,9 @@
         <div class="step-body">
           <span class="step-label">Step 5 · Smart Caching &amp; Filtering</span>
           <h2>0ms Chunk Display Filter &amp; Rewatch Modal</h2>
-          <p class="step-summary">Control exactly which expressions are underlined without re-calling your AI provider (Google Gemini default free tier, OpenAI, Anthropic Claude, or OpenRouter), backed by a fair-share local LRU cache across platforms.</p>
+          <p class="step-summary">Control exactly which expressions are underlined without re-calling your AI provider (Google Gemini default free tier, OpenAI, Anthropic Claude, or OpenRouter), backed by unlimited local IndexedDB storage and Allow-List JSON backup.</p>
           <ol class="callout-list">
-            <li><span class="badge-num">1</span><div><strong>Fair-Share Cache Controls</strong> — Continue analyzing uncached segments, re-analyze from scratch, or clear the 7.5MB local LRU cache (holds up to 200 episodes with guaranteed per-platform quota).</div></li>
+            <li><span class="badge-num">1</span><div><strong>Unlimited IndexedDB Cache &amp; JSON Backup</strong> — Continue analyzing uncached segments, re-analyze from scratch, or export/restore settings, AI provider/model names, bookmarks, AI sync offsets, and unlimited IndexedDB chunk caches in <code>API &gt; Backup</code> (API keys are never exported).</div></li>
             <li><span class="badge-num">2</span><div><strong>0ms Presets</strong> — Switch instantly between <code>All</code>, <code>Immersion</code> (default), and <code>Core Only</code> with zero API calls.</div></li>
             <li><span class="badge-num">3</span><div><strong>4-Category Custom Toggles</strong> — Fine-tune Phrasal Verbs/Idioms, Short Spoken Expressions, Famous Cultural Icons, and Advanced Vocab/Uncommon Words.</div></li>
             <li><span class="badge-num">4</span><div><strong>Rewatch Confirmation Modal</strong> — When revisiting a cached episode, choose <strong>Continue Chunk Analysis</strong>, <strong>Use Existing Chunks</strong> (read-only), or <strong>Re-analyze</strong>.</div></li>
@@ -164,7 +166,7 @@
           <p class="step-summary">Operate every subtitle control by keyboard regardless of input language, and align mistimed tracks to spoken audio on demand.</p>
           <ol class="callout-list">
             <li><span class="badge-num">1</span><div><strong>Subtitle Navigation</strong> — Jump to previous (<kbd>,</kbd>), repeat once &amp; pause (<kbd>/</kbd>), or next (<kbd>.</kbd>) subtitles cleanly.</div></li>
-            <li><span class="badge-num">2</span><div><strong>Bookmarks, AI Chunk &amp; Rhythm</strong> — Star lines (<kbd>B</kbd>), toggle Bookmark-only shadowing mode (<kbd>V</kbd>), toggle AI Chunk Mode (<kbd>C</kbd>), or toggle Rhythm Mode (<kbd>N</kbd>).</div></li>
+            <li><span class="badge-num">2</span><div><strong>Bookmarks, AI Chunk, Rhythm &amp; Reflow</strong> — Star lines (<kbd>B</kbd>), toggle Bookmark-only shadowing mode (<kbd>V</kbd>, keeping highlight pinned after auto-pause), toggle AI Chunk Mode (<kbd>C</kbd>), Rhythm Mode (<kbd>N</kbd>), or YouTube Auto-Caption Sentence Reflow (<kbd>S</kbd>).</div></li>
             <li><span class="badge-num">3</span><div><strong>Hide, Position &amp; Manual Sync</strong> — Hide subtitles (<kbd>;</kbd> <kbd>'</kbd>), adjust height (<kbd>O</kbd> <kbd>L</kbd>), or nudge sync in 0.1s (<kbd>[</kbd> <kbd>]</kbd>) and 0.01s (<kbd>-</kbd> <kbd>=</kbd>) steps.</div></li>
             <li><span class="badge-num">4</span><div><strong>Per-Episode 0.01s AI Auto-Sync</strong> — Samples 8.5s of tab audio with your own Google Gemini (default free tier), OpenAI Whisper, or Groq Whisper Turbo API key while preserving 100% of cached chunks. Automatically resets to <code>OFF</code> on the next episode so you only sync when needed.</div></li>
             <li><span class="badge-num">5</span><div><strong>Global Chrome Shortcuts</strong> — Customize global extension toggles (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd>, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) at <code>chrome://extensions/shortcuts</code>.</div></li>
@@ -190,7 +192,90 @@
           </ol>
         </div>
       </section>
+
+      <!-- Step 8 (YouTube-tailored UX) -->
+      <section class="step-section" id="step-8">
+        <div class="step-visual" data-zoom="assets/en/guide-08-youtube-and-reflow.png">
+          <img src="assets/en/guide-08-youtube-and-reflow.png" alt="YouTube native control bar integration and auto-caption sentence reflow" />
+        </div>
+        <div class="step-body">
+          <span class="step-label">Step 8 · YouTube Experience (v1.6.0)</span>
+          <h2>YouTube Native Controls &amp; Auto-Caption Sentence Reflow</h2>
+          <p class="step-summary">YouTube activates opt-in via Chrome optional permissions on standard watch (<code>/watch</code>) and live (<code>/live</code>) videos (<code>/shorts</code> excluded), pairing the full Lingsody engine with YouTube-specific ergonomics.</p>
+          <ol class="callout-list">
+            <li><span class="badge-num">1</span><div><strong>3 Native Bottom Control Bar Buttons</strong> — Instead of top-right floating icons, <code>Settings</code>, <code>AI Chunk</code>, and <code>Sentence Reflow</code> mount natively inside YouTube's <code>.ytp-right-controls</code> with identical hover pills and baseline alignment.</div></li>
+            <li><span class="badge-num">2</span><div><strong>Frame-Pinned Balanced 2-Line Reflow</strong> — Subtitles and toasts stay strictly inside <code>#movie_player</code> across Default, Theater, Fullscreen, and scroll; long auto-generated (<code>[Auto]</code>) sentences split cleanly at midpoint commas/conjunctions into crisp 1–2 line captions.</div></li>
+            <li><span class="badge-num">3</span><div><strong>Per-Tab AI Sync &amp; AI Chunk OFF Safeguard</strong> — Every newly opened YouTube tab starts with both <code>AI Sync</code> and <code>AI Chunk</code> OFF to prevent runaway API usage across multiple tabs—without turning off any already-active YouTube study tab.</div></li>
+            <li><span class="badge-num">4</span><div><strong><code>Primary</code> Header Reflow Toggle &amp; Fresh-Chunk Prompt</strong> — Toggle <code>Reflow</code> right beside <code>Hide subtitles</code>, via the control bar icon, or shortcut <kbd>S</kbd> with zero network calls; turning AI Chunk on freshly over <code>[Auto]</code> captions asks whether to enable Sentence Reflow first.</div></li>
+            <li><span class="badge-num">5</span><div><strong>YouTube-Isolated Styles &amp; Cache Keys</strong> — Subtitle styling and <code>Aa</code> list size save independently from Disney+/Netflix, while manual (<code>en</code>), raw ASR (<code>en-asr</code>), and reflowed ASR (<code>en-asr-sent</code>) caches stay strictly isolated.</div></li>
+          </ol>
+        </div>
+      </section>
     </div>
+
+    <!-- Platform Comparison Table -->
+    <section class="compare-section" id="platforms">
+      <div class="compare-head">
+        <div>
+          <span class="step-label">Platform Comparison · v1.6.0</span>
+          <h2>Disney+ · Netflix vs. YouTube — Shared Core &amp; Differences</h2>
+        </div>
+        <p>The entire Lingsody learning engine is 100% shared, with targeted enhancements tailored for YouTube</p>
+      </div>
+      <div class="compare-table-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>Disney+ · Netflix (Built-In OTT)</th>
+              <th>YouTube (v1.6.0 Opt-In)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Core Learning Engine</td>
+              <td><span class="cmp-tag is-same">Shared</span>Dual subtitles, AI Chunk hover dictionary, always-on hover auto-pause &amp; left-click 1-shot replay, English Rhythm pulse, Side Panel transcript/search/bookmarks, 0.01s AI Auto-Sync, unlimited IndexedDB cache &amp; JSON backup</td>
+              <td><span class="cmp-tag is-same">Shared</span>100% identical core engine across every feature (multi-provider AI, 0ms filters, bookmark filter finished-clip highlight pin)</td>
+            </tr>
+            <tr>
+              <td>Activation &amp; Scope</td>
+              <td>Active out of the box (static <code>host_permissions</code>)</td>
+              <td><span class="cmp-tag is-yt">Opt-In</span>One-click grant via toolbar icon or <code>API &gt; Backup</code> (<code>optional_host_permissions</code>) · <code>/watch</code> &amp; <code>/live</code> only (<code>/shorts</code> excluded)</td>
+            </tr>
+            <tr>
+              <td>Player Controls</td>
+              <td>2-button vertical floating stack top-right (<code>Settings</code>, <code>AI Chunk</code>)</td>
+              <td><span class="cmp-tag is-yt">Native Bar</span>3 native buttons inside <code>.ytp-right-controls</code> (<code>Settings</code>, <code>AI Chunk</code>, <code>Sentence Reflow</code>)</td>
+            </tr>
+            <tr>
+              <td>Overlay Bounds &amp; Theme</td>
+              <td>Full-player overlay · Disney+ Emerald Mint / Netflix Deep Red</td>
+              <td><span class="cmp-tag is-yt">Frame-Pinned</span>Strictly pinned to <code>#movie_player</code> (Default, Theater, Fullscreen, scroll) + Coral Red theme</td>
+            </tr>
+            <tr>
+              <td>Auto-Caption Reflow</td>
+              <td>Official curated OTT tracks only (no ASR reflow needed)</td>
+              <td><span class="cmp-tag is-yt">YouTube Only</span><code>[Auto]</code> Sentence Reflow (control bar · <code>Primary</code> header · <kbd>S</kbd>), midpoint balanced clause split, fresh-chunk prompt modal, isolated <code>en</code>/<code>en-asr</code>/<code>en-asr-sent</code> caches</td>
+            </tr>
+            <tr>
+              <td>AI Sync &amp; Chunk Defaults</td>
+              <td>Persisted per platform (AI Sync auto-resets OFF on next episode)</td>
+              <td><span class="cmp-tag is-yt">Tab-Scoped</span><strong>Every new YouTube tab starts with AI Sync &amp; AI Chunk OFF</strong> to prevent accidental multi-tab API usage, without disturbing active tabs</td>
+            </tr>
+            <tr>
+              <td>Subtitle Style &amp; <code>Aa</code> Size</td>
+              <td>Shared between Disney+ and Netflix</td>
+              <td><span class="cmp-tag is-yt">Isolated</span>Saved independently for YouTube so sizing/positioning stays tuned to YouTube's frame</td>
+            </tr>
+            <tr>
+              <td>Secondary Track Guard</td>
+              <td>Combine any official subtitle languages</td>
+              <td>Full multi-language support + automatically disables Secondary when only a single track exists to prevent duplicate captions</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
     <!-- Full Keyboard Map -->
     <section class="keyboard-section" id="shortcuts">
@@ -215,12 +300,12 @@
           <p>Core features (dual subtitles, Side Panel transcript, search, bookmarks, hotkeys, manual sync, Rhythm visualization, and built-in phrasal verb fallback dictionary) run completely offline. Audio clips or dialogue windows are sent directly to your chosen official AI provider API (Google Gemini by default, or OpenAI, Anthropic Claude, OpenRouter, or Groq) only when you opt in with your own API key.</p>
         </div>
         <div class="tip-card">
-          <h3>🎬 Simultaneous Multi-Tab Disney+ &amp; Netflix</h3>
-          <p>Keep Disney+ and Netflix open side by side in separate tabs. Lingsody isolates language preferences, AI Chunk/Rhythm toggles, audio capture streams, and fair-share LRU caches cleanly per platform.</p>
+          <h3>🎬 Multi-Tab Disney+, Netflix &amp; Opt-In YouTube</h3>
+          <p>Keep Disney+, Netflix, and YouTube open side by side in separate tabs. Lingsody isolates per-platform learning state, audio capture streams, and unlimited IndexedDB caches cleanly—and keeps YouTube subtitle styles &amp; <code>Aa</code> list size independent from Disney+/Netflix.</p>
         </div>
         <div class="tip-card">
-          <h3>🎯 One-Shot Shadowing Playback</h3>
-          <p>Star tricky sentences while watching (<kbd>B</kbd>) and turn on Bookmark Filter (<kbd>V</kbd>). Clicking or stepping through starred lines plays each sentence (including consecutive starred lines) once and pauses cleanly at the end.</p>
+          <h3>💾 Safe JSON Backup &amp; Auto-Caption Sentence Reflow</h3>
+          <p>Export or non-destructively merge your study history anytime in <code>API &gt; Backup</code> (API keys are strictly excluded). On YouTube auto-generated captions, press <kbd>S</kbd> or toggle <code>Sentence Reflow (Auto)</code> in <code>Style &gt; Primary</code> for clean sentence-unit shadowing with isolated caches.</p>
         </div>
         <div class="tip-card">
           <h3>⌨️ Zero-Friction Keyboard Controls</h3>
@@ -232,7 +317,7 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <span>Lingsody · Independent unofficial tool, not affiliated with Disney+ or Netflix.</span>
+      <span>Lingsody · Independent unofficial tool, not affiliated with Disney+, Netflix, or YouTube.</span>
       <div class="footer-links">
         <a href="ko/">한국어 안내</a>
         <a href="privacy/">Privacy Policy</a>

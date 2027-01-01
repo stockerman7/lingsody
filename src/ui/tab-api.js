@@ -161,6 +161,11 @@ export class ApiTab {
     onClearChunkCache,
     onContinueChunkAnalysis,
     onReanalyzeEpisode,
+    onGetBackupStats,
+    onExportBackup,
+    onImportBackup,
+    onEnableYouTube,
+    onDisableYouTube,
   }) {
     this._platformDisplayName = String(platformDisplayName || 'streaming').trim() || 'streaming';
     this._onSaveApiConfig = onSaveApiConfig;
@@ -173,9 +178,18 @@ export class ApiTab {
     this._onClearChunkCache = onClearChunkCache;
     this._onContinueChunkAnalysis = onContinueChunkAnalysis;
     this._onReanalyzeEpisode = onReanalyzeEpisode;
+    this._onGetBackupStats = onGetBackupStats || null;
+    this._onExportBackup = onExportBackup || null;
+    this._onImportBackup = onImportBackup || null;
+    this._onEnableYouTube = onEnableYouTube || null;
+    this._onDisableYouTube = onDisableYouTube || null;
 
     this._continuingChunk = false;
     this._reanalyzingChunk = false;
+    this._exportingBackup = false;
+    this._importingBackup = false;
+    this._togglingYouTube = false;
+    this._youtubeGranted = false;
     this._filterAccordionOpen = false;
     this._filterPresetBtns = {};
     this._filterCatChecks = {};
@@ -206,19 +220,21 @@ export class ApiTab {
     this.el.className = 'dlp-panel';
     this.el.setAttribute('role', 'tabpanel');
 
-    // Fixed top 2-column segmented subtab bar ([ • AI Sync | • AI Chunk ])
+    // Fixed top 3-column segmented subtab bar ([ • AI Sync | • AI Chunk | • Backup ])
     const subtabsWrap = document.createElement('div');
     subtabsWrap.className = 'dlp-style-subtabs';
 
     const segBar = document.createElement('div');
-    segBar.className = 'dlp-style-seg';
+    segBar.className = 'dlp-style-seg is-3';
     segBar.setAttribute('role', 'tablist');
     segBar.setAttribute('aria-label', t('apiSubtabAria', undefined, 'Choose API settings section'));
 
     const subtabDefs = [
       { id: 'sync', label: t('hdrAiSyncLabel', undefined, 'AI Sync') },
       { id: 'chunk', label: t('hdrAiChunkLabel', undefined, 'AI Chunk') },
+      { id: 'backup', label: t('settingsSubtabBackup', undefined, 'Backup') },
     ];
+    const subtabOrder = subtabDefs.map((d) => d.id);
 
     for (const def of subtabDefs) {
       const btn = document.createElement('button');
@@ -239,7 +255,9 @@ export class ApiTab {
       btn.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           e.preventDefault();
-          const next = def.id === 'sync' ? 'chunk' : 'sync';
+          const idx = subtabOrder.indexOf(def.id);
+          const delta = e.key === 'ArrowRight' ? 1 : -1;
+          const next = subtabOrder[(idx + delta + subtabOrder.length) % subtabOrder.length];
           this.selectSubtab(next);
           this._subtabs[next].btn.focus();
         }
@@ -256,8 +274,9 @@ export class ApiTab {
 
     this._panes.sync = this._buildSyncPane();
     this._panes.chunk = this._buildChunkPane();
+    this._panes.backup = this._buildBackupPane();
 
-    this._scrollEl.append(this._panes.sync, this._panes.chunk);
+    this._scrollEl.append(this._panes.sync, this._panes.chunk, this._panes.backup);
     this.el.append(subtabsWrap, this._scrollEl);
 
     this.selectSubtab('sync');
@@ -277,10 +296,10 @@ export class ApiTab {
   }
 
   selectSubtab(id) {
-    const next = id === 'chunk' ? 'chunk' : 'sync';
+    const next = id === 'chunk' ? 'chunk' : id === 'backup' ? 'backup' : 'sync';
     this._activeSubtab = next;
 
-    for (const key of ['sync', 'chunk']) {
+    for (const key of ['sync', 'chunk', 'backup']) {
       const active = key === next;
       const tab = this._subtabs[key];
       if (tab) {
@@ -290,6 +309,10 @@ export class ApiTab {
       if (this._panes[key]) {
         this._panes[key].style.display = active ? '' : 'none';
       }
+    }
+
+    if (next === 'backup') {
+      this.refreshBackupStats();
     }
 
     if (this._scrollEl) {
@@ -1163,6 +1186,405 @@ export class ApiTab {
     return list;
   }
 
+  _buildBackupPane() {
+    const list = document.createElement('div');
+    list.className = 'dlp-section-list';
+
+    // Card 1: Data Backup & Restore
+    const backupCard = document.createElement('section');
+    backupCard.className = 'dlp-card';
+
+    const backupHeader = document.createElement('div');
+    backupHeader.className = 'dlp-card-header';
+    const backupTitleWrap = document.createElement('div');
+    backupTitleWrap.className = 'dlp-card-title';
+    const backupTitleText = document.createElement('span');
+    backupTitleText.textContent = t('backupCardTitle', undefined, 'Data Backup & Restore');
+    const backupTag = document.createElement('span');
+    backupTag.className = 'dlp-card-tag';
+    backupTag.textContent = 'JSON';
+    backupTitleWrap.append(backupTitleText, backupTag);
+    backupHeader.appendChild(backupTitleWrap);
+
+    const statsBox = document.createElement('div');
+    statsBox.className = 'dlp-backup-stats';
+    this._backupStatsMain = document.createElement('div');
+    this._backupStatsMain.className = 'dlp-backup-stats-main';
+    this._backupStatsMain.textContent = t('backupStatsLoading', undefined, 'Checking saved chunks…');
+    this._backupStatsBreakdown = document.createElement('div');
+    this._backupStatsBreakdown.className = 'dlp-backup-stats-breakdown';
+    statsBox.append(this._backupStatsMain, this._backupStatsBreakdown);
+
+    const scopeNote = document.createElement('div');
+    scopeNote.className = 'dlp-backup-scope-note';
+    scopeNote.textContent = t(
+      'backupScopeNote',
+      undefined,
+      'Includes styles, hotkeys, platform settings, provider/model names, bookmarks, AI sync offsets, and chunk cache. API keys are never exported and your local keys stay intact on restore.'
+    );
+
+    const actionRow = document.createElement('div');
+    actionRow.className = 'dlp-hotkey-actions';
+
+    this._exportBtn = document.createElement('button');
+    this._exportBtn.type = 'button';
+    this._exportBtn.className = 'dlp-btn dlp-btn-primary';
+    this._exportBtn.textContent = t('backupExportBtn', undefined, 'Export Backup');
+    this._exportBtn.addEventListener('click', () => this._handleExportBackup());
+
+    this._importBtn = document.createElement('button');
+    this._importBtn.type = 'button';
+    this._importBtn.className = 'dlp-btn';
+    this._importBtn.textContent = t('backupImportBtn', undefined, 'Import Backup');
+    this._importBtn.addEventListener('click', () => {
+      if (this._importFileInput) {
+        this._importFileInput.value = '';
+        this._importFileInput.click();
+      }
+    });
+
+    this._importFileInput = document.createElement('input');
+    this._importFileInput.type = 'file';
+    this._importFileInput.accept = 'application/json,.json';
+    this._importFileInput.hidden = true;
+    this._importFileInput.addEventListener('change', () => {
+      const file = this._importFileInput.files && this._importFileInput.files[0];
+      if (file) {
+        this._handleImportBackup(file);
+      }
+    });
+
+    actionRow.append(this._exportBtn, this._importBtn);
+
+    this._backupFeedbackEl = document.createElement('div');
+    this._backupFeedbackEl.className = 'dlp-api-feedback';
+
+    backupCard.append(
+      backupHeader,
+      statsBox,
+      scopeNote,
+      actionRow,
+      this._importFileInput,
+      this._backupFeedbackEl
+    );
+
+    // Card 2: Supported Platforms (Disney+, Netflix, YouTube optional permission)
+    const platCard = document.createElement('section');
+    platCard.className = 'dlp-card';
+
+    const platHeader = document.createElement('div');
+    platHeader.className = 'dlp-card-header';
+    const platTitle = document.createElement('div');
+    platTitle.className = 'dlp-card-title';
+    platTitle.textContent = t('platformsCardTitle', undefined, 'Supported Platforms');
+    platHeader.appendChild(platTitle);
+
+    const platList = document.createElement('div');
+    platList.className = 'dlp-platform-list';
+
+    const buildStaticPlatformRow = (name) => {
+      const row = document.createElement('div');
+      row.className = 'dlp-platform-row';
+      const info = document.createElement('div');
+      info.className = 'dlp-platform-info';
+      const dot = document.createElement('span');
+      dot.className = 'dlp-platform-dot is-active';
+      const label = document.createElement('span');
+      label.className = 'dlp-platform-name';
+      label.textContent = name;
+      info.append(dot, label);
+
+      const right = document.createElement('div');
+      right.className = 'dlp-platform-right';
+      const pill = document.createElement('span');
+      pill.className = 'dlp-platform-status-pill is-active';
+      pill.textContent = t('platformStatusActive', undefined, 'Active');
+      right.appendChild(pill);
+
+      row.append(info, right);
+      return row;
+    };
+
+    const ytRow = document.createElement('div');
+    ytRow.className = 'dlp-platform-row';
+    const ytInfo = document.createElement('div');
+    ytInfo.className = 'dlp-platform-info';
+    this._ytDot = document.createElement('span');
+    this._ytDot.className = 'dlp-platform-dot';
+    const ytName = document.createElement('span');
+    ytName.className = 'dlp-platform-name';
+    ytName.textContent = 'YouTube';
+    ytInfo.append(this._ytDot, ytName);
+
+    const ytRight = document.createElement('div');
+    ytRight.className = 'dlp-platform-right';
+    this._ytStatusPill = document.createElement('span');
+    this._ytStatusPill.className = 'dlp-platform-status-pill is-inactive';
+    this._ytStatusPill.textContent = t('platformStatusNotConnected', undefined, 'Not connected');
+
+    this._ytToggleBtn = document.createElement('button');
+    this._ytToggleBtn.type = 'button';
+    this._ytToggleBtn.className = 'dlp-btn dlp-btn-primary dlp-btn-sm';
+    this._ytToggleBtn.textContent = t('platformYoutubeEnableBtn', undefined, 'Enable YouTube');
+    this._ytToggleBtn.addEventListener('click', () => this._handleToggleYouTube());
+
+    ytRight.append(this._ytToggleBtn, this._ytStatusPill);
+    ytRow.append(ytInfo, ytRight);
+
+    platList.append(
+      buildStaticPlatformRow('Disney+'),
+      buildStaticPlatformRow('Netflix'),
+      ytRow
+    );
+
+    this._youtubeFeedbackEl = document.createElement('div');
+    this._youtubeFeedbackEl.className = 'dlp-api-feedback';
+
+    platCard.append(platHeader, platList, this._youtubeFeedbackEl);
+
+    // Tip box
+    const tip = document.createElement('div');
+    tip.className = 'dlp-tip-box';
+    tip.append(
+      createTipParagraph(
+        t('backupTipSecurityTitle', undefined, 'API Key Security: '),
+        t(
+          'backupTipSecurityBody',
+          undefined,
+          'Backup files exclude all API keys for safety while keeping your selected AI providers and model names. Restoring never overwrites locally saved API keys.'
+        )
+      ).p,
+      createTipParagraph(
+        t('backupTipStorageTitle', undefined, 'Local Unlimited Storage: '),
+        t(
+          'backupTipStorageBody',
+          undefined,
+          'Chunk caches are stored locally in IndexedDB with no 10MB cap, and are removed if you uninstall the extension or Chrome. Export periodically to keep your study history safe.'
+        )
+      ).p,
+      createTipParagraph(
+        t('backupTipYoutubeTitle', undefined, 'YouTube Optional Access: '),
+        t(
+          'backupTipYoutubeBody',
+          undefined,
+          'YouTube support uses Chrome optional permissions and only activates on youtube.com watch/live pages when enabled (Shorts excluded).'
+        )
+      ).p
+    );
+
+    list.append(backupCard, platCard, tip);
+    return list;
+  }
+
+  _showBackupFeedback(message, variant = 'info') {
+    if (!this._backupFeedbackEl) return;
+    this._backupFeedbackEl.textContent = message;
+    this._backupFeedbackEl.className = `dlp-api-feedback is-visible is-${variant}`;
+  }
+
+  showYouTubeFeedback(message, variant = 'info') {
+    if (!this._youtubeFeedbackEl) return;
+    if (!message) {
+      this._youtubeFeedbackEl.textContent = '';
+      this._youtubeFeedbackEl.className = 'dlp-api-feedback';
+      return;
+    }
+    this._youtubeFeedbackEl.textContent = message;
+    this._youtubeFeedbackEl.className = `dlp-api-feedback is-visible is-${variant}`;
+  }
+
+  async refreshBackupStats() {
+    if (!this._onGetBackupStats || !this._backupStatsMain) return;
+    try {
+      const stats = await this._onGetBackupStats();
+      if (!stats || !stats.ok) return;
+      const total = Number(stats.totalEpisodes) || 0;
+      const totalCues = Number(stats.totalCues) || 0;
+      const by = stats.byPlatform || {};
+      this._backupStatsMain.textContent =
+        total > 0
+          ? t(
+              'backupStatsSummary',
+              [String(total), String(totalCues)],
+              `Saved chunks: ${total} episodes (${totalCues} cues)`
+            )
+          : t('backupStatsEmpty', undefined, 'No saved chunk episodes yet');
+
+      this._backupStatsBreakdown.textContent = '';
+      const entries = [
+        { label: 'Disney+', count: Number(by.disney) || 0 },
+        { label: 'Netflix', count: Number(by.netflix) || 0 },
+        { label: 'YouTube', count: Number(by.youtube) || 0 },
+      ];
+      for (const item of entries) {
+        const pill = document.createElement('span');
+        pill.className = 'dlp-backup-stat-pill';
+        pill.textContent = `${item.label} ${item.count}`;
+        this._backupStatsBreakdown.appendChild(pill);
+      }
+    } catch {
+      // Ignore transient stats error
+    }
+  }
+
+  async _handleExportBackup() {
+    if (this._exportingBackup || !this._onExportBackup) return;
+    this._exportingBackup = true;
+    this._exportBtn.disabled = true;
+    this._exportBtn.textContent = t('backupExportBusy', undefined, 'Exporting…');
+    try {
+      const res = await this._onExportBackup();
+      if (res && res.ok) {
+        this._showBackupFeedback(
+          t(
+            'backupExportDone',
+            [res.filename || 'lingsody-backup.json', String(res.episodeCount || 0)],
+            `Exported ${res.filename || 'lingsody-backup.json'} (${res.episodeCount || 0} chunk episodes).`
+          ),
+          'ok'
+        );
+      } else {
+        this._showBackupFeedback(
+          res?.error || t('backupExportFail', undefined, 'Failed to export backup.'),
+          'error'
+        );
+      }
+    } finally {
+      this._exportingBackup = false;
+      this._exportBtn.disabled = false;
+      this._exportBtn.textContent = t('backupExportBtn', undefined, 'Export Backup');
+    }
+  }
+
+  async _handleImportBackup(file) {
+    if (this._importingBackup || !this._onImportBackup || !file) return;
+    this._importingBackup = true;
+    this._importBtn.disabled = true;
+    this._importBtn.textContent = t('backupImportBusy', undefined, 'Importing…');
+    try {
+      const text = await file.text();
+      let parsed = null;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        this._showBackupFeedback(
+          t('backupImportInvalidJson', undefined, 'Invalid JSON file. Please choose a Lingsody backup file.'),
+          'error'
+        );
+        return;
+      }
+      const res = await this._onImportBackup(parsed);
+      if (res && res.ok) {
+        const s = res.summary || {};
+        this._showBackupFeedback(
+          t(
+            'backupImportDone',
+            [
+              String(s.chunkEpisodesMerged || 0),
+              String(s.bookmarkEpisodesMerged || 0),
+              String(s.aiSyncEpisodesAdded || 0),
+            ],
+            `Restored! Merged ${s.chunkEpisodesMerged || 0} chunk episodes, ${s.bookmarkEpisodesMerged || 0} bookmark lists, ${s.aiSyncEpisodesAdded || 0} AI sync offsets. (Local API keys preserved)`
+          ),
+          'ok'
+        );
+        this.refreshBackupStats();
+      } else {
+        this._showBackupFeedback(
+          res?.error || t('backupImportFail', undefined, 'Failed to restore backup file.'),
+          'error'
+        );
+      }
+    } catch (err) {
+      this._showBackupFeedback(
+        String(err && err.message ? err.message : t('backupImportFail', undefined, 'Failed to restore backup file.')),
+        'error'
+      );
+    } finally {
+      this._importingBackup = false;
+      this._importBtn.disabled = false;
+      this._importBtn.textContent = t('backupImportBtn', undefined, 'Import Backup');
+    }
+  }
+
+  async _handleToggleYouTube() {
+    if (this._togglingYouTube) return;
+    this._togglingYouTube = true;
+    this._ytToggleBtn.disabled = true;
+    try {
+      if (this._youtubeGranted) {
+        if (this._onDisableYouTube) {
+          const res = await this._onDisableYouTube();
+          if (res && res.ok) {
+            this._youtubeGranted = false;
+            this._renderYouTubeStatus();
+            this.showYouTubeFeedback(
+              t('platformYoutubeDisabledMsg', undefined, 'YouTube access disabled.'),
+              'info'
+            );
+          } else {
+            this.showYouTubeFeedback(
+              res?.error || t('platformYoutubeDisableFail', undefined, 'Could not disable YouTube access.'),
+              'error'
+            );
+          }
+        }
+      } else if (this._onEnableYouTube) {
+        const res = await this._onEnableYouTube();
+        if (res && res.ok) {
+          this._youtubeGranted = true;
+          this._renderYouTubeStatus();
+          if (res.needsRefreshHint) {
+            this.showYouTubeFeedback(
+              t(
+                'platformYoutubeEnabledRefreshMsg',
+                undefined,
+                'YouTube enabled! If captions do not appear on an already-open YouTube tab, please refresh that tab once.'
+              ),
+              'warn'
+            );
+          } else {
+            this.showYouTubeFeedback(
+              t('platformYoutubeEnabledMsg', undefined, 'YouTube enabled! Ready on youtube.com watch & live pages.'),
+              'ok'
+            );
+          }
+        } else if (res && res.declined) {
+          this.showYouTubeFeedback(
+            t('platformYoutubeDeclinedMsg', undefined, 'YouTube permission request was declined.'),
+            'info'
+          );
+        } else {
+          this.showYouTubeFeedback(
+            res?.error || t('platformYoutubeEnableFail', undefined, 'Could not enable YouTube access.'),
+            'error'
+          );
+        }
+      }
+    } finally {
+      this._togglingYouTube = false;
+      this._ytToggleBtn.disabled = false;
+      this._renderYouTubeStatus();
+    }
+  }
+
+  _renderYouTubeStatus() {
+    if (!this._ytDot || !this._ytStatusPill || !this._ytToggleBtn) return;
+    const on = Boolean(this._youtubeGranted);
+    this._ytDot.classList.toggle('is-active', on);
+    this._ytStatusPill.classList.toggle('is-active', on);
+    this._ytStatusPill.classList.toggle('is-inactive', !on);
+    this._ytStatusPill.textContent = on
+      ? t('platformStatusConnected', undefined, 'Connected')
+      : t('platformStatusNotConnected', undefined, 'Not connected');
+    this._ytToggleBtn.className = on
+      ? 'dlp-btn dlp-btn-sm'
+      : 'dlp-btn dlp-btn-primary dlp-btn-sm';
+    this._ytToggleBtn.textContent = on
+      ? t('platformYoutubeDisableBtn', undefined, 'Disable')
+      : t('platformYoutubeEnableBtn', undefined, 'Enable YouTube');
+  }
+
   showNotice(message, variant = 'info') {
     this.selectSubtab('sync');
     this._feedbackEl.textContent = message;
@@ -1617,12 +2039,22 @@ export class ApiTab {
           : t('apiSubtabChunkFallback', undefined, 'AI Chunk · Local Dict Fallback')
         : t('apiSubtabChunkOff', undefined, 'AI Chunk · Off');
     }
+    const backupTab = this._subtabs.backup;
+    if (backupTab) {
+      backupTab.dot.classList.toggle('is-on', Boolean(this._youtubeGranted));
+      backupTab.dot.classList.remove('is-hidden');
+      backupTab.btn.title = t('settingsSubtabBackupTitle', undefined, 'Backup, Restore & Platforms');
+    }
   }
 
-  sync({ settings, adapterState, platformDisplayName }) {
+  sync({ settings, adapterState, platformDisplayName, youtubeGranted }) {
     this._latestSettings = settings;
     if (platformDisplayName) {
       this.setPlatformDisplayName(platformDisplayName);
+    }
+    if (typeof youtubeGranted === 'boolean') {
+      this._youtubeGranted = youtubeGranted;
+      this._renderYouTubeStatus();
     }
     this._syncSubtabDots(settings);
 

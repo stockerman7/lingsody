@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { formatBalancedMultiLine } from '../../src/ui/overlay.js';
 
 import {
   MIN_CUE_DURATION,
@@ -226,4 +227,33 @@ test('fnv1a determinism and timestamp formatters', () => {
   assert.equal(formatTimestamp(-5), '00:00');
   assert.equal(formatTimestampPrecise(65.246), '01:05.25');
   assert.equal(formatTimestampPrecise(3661.05), '1:01:01.05');
+});
+
+test('formatBalancedMultiLine wraps long flat lines into balanced explicit lines without touching native breaks', () => {
+  // Existing explicit newline (Disney+/Netflix) is preserved untouched
+  assert.equal(
+    formatBalancedMultiLine('Charles, I really think you need\nto see an audiologist.'),
+    'Charles, I really think you need\nto see an audiologist.'
+  );
+
+  // Short line (<= 44 chars) stays single line
+  assert.equal(
+    formatBalancedMultiLine(">> Okay, well then. So, you know, there's"),
+    ">> Okay, well then. So, you know, there's"
+  );
+
+  // Long flat YouTube line splits cleanly near midpoint so box shrinks tightly around wrapped lines
+  const wrapped = formatBalancedMultiLine(
+    '>> All since the $64,000 question were the big scandal. Yeah.'
+  );
+  const lines = wrapped.split('\n');
+  assert.equal(lines.length, 2);
+
+  // ~95-char sentence fits into 2 wider balanced lines instead of a cramped 3-line column
+  const wideTwoLines = formatBalancedMultiLine(
+    'This is a fairly long subtitle line that should wrap comfortably into two clean lines instead.'
+  );
+  assert.equal(wideTwoLines.split('\n').length, 2);
+  assert.equal(lines.join(' '), '>> All since the $64,000 question were the big scandal. Yeah.');
+  assert.ok(Math.abs(lines[0].length - lines[1].length) <= 8);
 });

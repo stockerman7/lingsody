@@ -1,7 +1,7 @@
 // [Hotkeys] Tab — Customizable 16 shortcuts across 7 groups
 // with event.code recording, duplicate conflict prevention, and reset.
 
-import { DEFAULT_HOTKEYS, formatKeyCode } from '../storage/settings.js';
+import { DEFAULT_HOTKEYS, DEFAULT_SENTENCE_REFLOW_HOTKEY, formatKeyCode } from '../storage/settings.js';
 import { t } from '../core/i18n.js';
 
 function getActionGroups() {
@@ -31,6 +31,17 @@ function getActionGroups() {
       heading: t('hkGroupRhythm', undefined, 'Rhythm'),
       items: [
         { key: 'toggleRhythm', label: t('hkToggleRhythm', undefined, 'Rhythm Mode On/Off') },
+      ],
+    },
+    {
+      heading: t('hkGroupAutoCaption', undefined, 'Auto-Captions (YouTube)'),
+      requiresSentenceReflow: true,
+      items: [
+        {
+          key: 'toggleSentenceReflow',
+          label: t('hkToggleSentenceReflow', undefined, 'Sentence Reflow On/Off (Auto)'),
+          requiresSentenceReflow: true,
+        },
       ],
     },
     {
@@ -82,8 +93,10 @@ export class HotkeysTab {
 
     this._recordingAction = null;
     this._currentHotkeys = DEFAULT_HOTKEYS;
+    this._supportsSentenceReflow = false;
     this._actionGroups = getActionGroups();
     this._allActions = this._actionGroups.flatMap((g) => g.items);
+    this._groupEls = [];
     this._cards = {};
     this._boundRecordKeyDown = this._onRecordKeyDown.bind(this);
 
@@ -101,13 +114,22 @@ export class HotkeysTab {
       const heading = document.createElement('div');
       heading.className = 'dlp-section-heading';
       heading.textContent = group.heading;
+      if (group.requiresSentenceReflow) heading.style.display = 'none';
       list.appendChild(heading);
 
+      const groupCards = [];
       for (const meta of group.items) {
         const card = this._buildCard(meta);
+        if (meta.requiresSentenceReflow) card.root.style.display = 'none';
         this._cards[meta.key] = card;
+        groupCards.push(card.root);
         list.appendChild(card.root);
       }
+      this._groupEls.push({
+        requiresSentenceReflow: Boolean(group.requiresSentenceReflow),
+        heading,
+        cards: groupCards,
+      });
     }
 
     const tip = document.createElement('div');
@@ -210,7 +232,9 @@ export class HotkeysTab {
     resetBtn.textContent = t('btnReset', undefined, 'Reset');
     resetBtn.addEventListener('click', () => {
       this.cancelRecording();
-      const defaultCode = DEFAULT_HOTKEYS[key].code;
+      const defaultEntry =
+        key === 'toggleSentenceReflow' ? DEFAULT_SENTENCE_REFLOW_HOTKEY : DEFAULT_HOTKEYS[key];
+      const defaultCode = defaultEntry.code;
       const conflict = this._findConflict(key, defaultCode);
       if (conflict) {
         this._showError(
@@ -236,6 +260,7 @@ export class HotkeysTab {
   _findConflict(targetAction, code) {
     for (const meta of this._allActions) {
       if (meta.key === targetAction) continue;
+      if (meta.requiresSentenceReflow && !this._supportsSentenceReflow) continue;
       const entry = this._currentHotkeys[meta.key];
       if (entry && entry.code === code) {
         return meta.label;
@@ -325,10 +350,28 @@ export class HotkeysTab {
     }
   }
 
-  sync({ settings }) {
-    this._currentHotkeys = settings.hotkeys;
+  sync({ settings, supportsSentenceReflow = false }) {
+    this._supportsSentenceReflow = Boolean(supportsSentenceReflow);
+    const mergedHotkeys = {
+      ...settings.hotkeys,
+      toggleSentenceReflow:
+        settings.sentenceReflowHotkey || DEFAULT_SENTENCE_REFLOW_HOTKEY,
+    };
+    this._currentHotkeys = mergedHotkeys;
+
+    for (const g of this._groupEls) {
+      if (!g.requiresSentenceReflow) continue;
+      const vis = this._supportsSentenceReflow ? '' : 'none';
+      g.heading.style.display = vis;
+      for (const el of g.cards) el.style.display = vis;
+    }
+
     for (const meta of this._allActions) {
-      const entry = settings.hotkeys[meta.key] || DEFAULT_HOTKEYS[meta.key];
+      const fallback =
+        meta.key === 'toggleSentenceReflow'
+          ? DEFAULT_SENTENCE_REFLOW_HOTKEY
+          : DEFAULT_HOTKEYS[meta.key];
+      const entry = mergedHotkeys[meta.key] || fallback;
       const card = this._cards[meta.key];
       card.badge.textContent = formatKeyCode(entry.code);
       card.codeEl.textContent = entry.code;

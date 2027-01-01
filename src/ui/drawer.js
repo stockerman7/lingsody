@@ -123,6 +123,7 @@ export class FloatingTrigger {
     triggerAnchor = null,
     onClick,
     onToggleChunk,
+    onToggleSentenceReflow = null,
     onRestorePlayerFocus = null,
   }) {
     this._anchor = {
@@ -144,11 +145,30 @@ export class FloatingTrigger {
     this._docResizeObserver = null;
     this._hovered = false;
     this._chunkEnabled = false;
+    this._sentenceReflow = false;
     this._appliedOpacity = -1;
     this._appliedInteractive = false;
     this._lastActivityAt = Date.now();
     this._syncRafId = 0;
     this._destroyed = false;
+    this._inlineCtrl = null;
+    this._visible = true;
+
+    // Platform-native inline control bar mode (e.g., YouTube .ytp-right-controls)
+    if (typeof this._anchor.mountInlineControls === 'function') {
+      this._stack = document.createElement('div');
+      this._stack.className = 'dlp-floating-stack dlp-trigger-stack';
+      this._stack.style.display = 'none';
+      this._trigger = document.createElement('button');
+      this._chunkBtn = document.createElement('button');
+      this._inlineCtrl = this._anchor.mountInlineControls({
+        onClick,
+        onToggleChunk,
+        onToggleSentenceReflow,
+        onRestorePlayerFocus,
+      });
+      return;
+    }
 
     // 2-button vertical stack container
     this._stack = document.createElement('div');
@@ -254,15 +274,47 @@ export class FloatingTrigger {
     this.updateTriggerPosition({ force: true });
   }
 
+  setVisible(visible) {
+    this._visible = Boolean(visible);
+    if (this._inlineCtrl) {
+      this._inlineCtrl.sync({
+        visible: this._visible,
+        chunkEnabled: this._chunkEnabled,
+        sentenceReflow: this._sentenceReflow,
+      });
+    }
+  }
+
   setChunkEnabled(enabled) {
     const next = Boolean(enabled);
     if (next === this._chunkEnabled) return;
     this._chunkEnabled = next;
+    if (this._inlineCtrl) {
+      this._inlineCtrl.sync({
+        visible: this._visible,
+        chunkEnabled: next,
+        sentenceReflow: this._sentenceReflow,
+      });
+      return;
+    }
     this._chunkBtn.classList.toggle('is-active', next);
     this._chunkBtn.setAttribute('aria-pressed', String(next));
     this._chunkBtn.title = next
       ? t('drawerChunkOnTitle', undefined, 'AI Chunk Mode ON (Click to turn off)')
       : t('drawerChunkOffTitle', undefined, 'AI Chunk Mode OFF (Click to turn on)');
+  }
+
+  setSentenceReflow(enabled) {
+    const next = Boolean(enabled);
+    if (next === this._sentenceReflow) return;
+    this._sentenceReflow = next;
+    if (this._inlineCtrl) {
+      this._inlineCtrl.sync({
+        visible: this._visible,
+        chunkEnabled: this._chunkEnabled,
+        sentenceReflow: next,
+      });
+    }
   }
 
   _beginResizeSettle() {
@@ -486,6 +538,14 @@ export class FloatingTrigger {
   }
 
   updateTriggerPosition({ force = false } = {}) {
+    if (this._inlineCtrl) {
+      this._inlineCtrl.sync({
+        visible: this._visible,
+        chunkEnabled: this._chunkEnabled,
+        sentenceReflow: this._sentenceReflow,
+      });
+      return;
+    }
     if (force) {
       this._cachedBtn = null;
       this._beginResizeSettle();
@@ -505,6 +565,11 @@ export class FloatingTrigger {
 
   destroy() {
     this._destroyed = true;
+    if (this._inlineCtrl) {
+      this._inlineCtrl.destroy();
+      this._inlineCtrl = null;
+      return;
+    }
     if (this._playerObserver) {
       this._playerObserver.disconnect();
       this._playerObserver = null;

@@ -1339,6 +1339,30 @@ html, body {
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dlp-card-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dlp-card-header-actions .dlp-switch-wrap {
+  gap: 5px;
+}
+
+.dlp-card-header-actions .dlp-switch-label {
+  white-space: nowrap;
+}
+
+.dlp-card-header-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--border-strong);
+  flex-shrink: 0;
 }
 
 .dlp-card-tag {
@@ -2095,4 +2119,165 @@ html, body {
 .dlp-rhythm-reset-btn {
   width: 100%;
   height: 34px;
+}
+
+/* ============ [Settings] > [Backup] & YouTube Opt-In ============ */
+.dlp-yt-optin-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--accent-border);
+  flex-shrink: 0;
+}
+
+.dlp-yt-optin-text {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-primary);
+  min-width: 0;
+  flex: 1;
+}
+
+.dlp-yt-refresh-notice {
+  background: rgba(251, 191, 36, 0.11);
+  border-bottom-color: rgba(251, 191, 36, 0.32);
+}
+
+.dlp-btn-sm {
+  height: 24px;
+  padding: 0 9px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  box-sizing: border-box;
+  border-radius: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.dlp-backup-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--bg-base);
+  border: 1px solid var(--border);
+}
+
+.dlp-backup-stats-main {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dlp-backup-stats-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dlp-backup-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.dlp-backup-scope-note {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.dlp-platform-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dlp-platform-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 7px 10px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--bg-base);
+  border: 1px solid var(--border);
+}
+
+.dlp-platform-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dlp-platform-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.dlp-platform-dot.is-active {
+  background: var(--accent-bright);
+  box-shadow: 0 0 6px var(--accent-glow);
+}
+
+.dlp-platform-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.dlp-platform-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.dlp-platform-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 9px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.dlp-platform-status-pill.is-active {
+  color: var(--accent-bright);
+  background: var(--accent-soft);
+}
+
+.dlp-platform-status-pill.is-inactive {
+  color: var(--text-muted);
+  background: var(--bg-elevated);
 }

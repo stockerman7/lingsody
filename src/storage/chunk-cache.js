@@ -400,8 +400,42 @@ async function writeStore(store) {
   }
 }
 
+function canUseRuntimeChunkDbProxy() {
+  return Boolean(
+    typeof chrome !== 'undefined' &&
+      chrome.runtime &&
+      typeof chrome.runtime.sendMessage === 'function' &&
+      typeof window !== 'undefined'
+  );
+}
+
+function sendChunkDbMessage(payload) {
+  return new Promise((resolve) => {
+    try {
+      chrome.runtime.sendMessage(payload, (resp) => {
+        const err = chrome.runtime.lastError;
+        if (err) {
+          resolve(null);
+          return;
+        }
+        resolve(resp || null);
+      });
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+function shouldUseExactTrackMatch(canonicalKey) {
+  // YouTube separates manual ('en') vs auto-generated ASR ('en-asr') captions on the same video
+  // so their different timestamps never collide inside one episode cache.
+  return typeof canonicalKey === 'string' && canonicalKey.includes('|youtube:');
+}
+
 /**
- * Load cached AI/user chunks for an episode (merging any legacy keys for the same episode).
+ * Load cached AI/user chunks for an episode.
+ * In Content Script / Side Panel contexts, proxies to extension-origin IndexedDB (`LP_CHUNK_DB_LOAD`)
+ * for unlimited capacity; falls back cleanly to chrome.storage.local in unit test / standalone contexts.
  * Returns a Map<cueId, { source: 'ai', chunks: Chunk[] }>.
  */
 export async function loadEpisodeChunkCache(pathnameOrKey, trackKey = 'en', platformId = '') {
@@ -409,7 +443,37 @@ export async function loadEpisodeChunkCache(pathnameOrKey, trackKey = 'en', plat
   const canonicalKey = buildChunkCacheKey(pathnameOrKey, trackKey, platformId);
   if (!canonicalKey) return map;
 
+  const ep = extractEpisodeKey(pathnameOrKey, platformId);
+  const epPrefix = ep ? `v${CHUNK_CACHE_SCHEMA_VERSION}|${ep}|` : '';
+  const exactOnly = shouldUseExactTrackMatch(canonicalKey);
+
+  if (canUseRuntimeChunkDbProxy()) {
+    const resp = await sendChunkDbMessage({
+      type: 'LP_CHUNK_DB_LOAD',
+      canonicalKey,
+      epPrefix,
+      exactOnly,
+    });
+    if (resp && resp.ok && resp.cues && typeof resp.cues === 'object') {
+      for (const [cueId, val] of Object.entries(resp.cues)) {
+        if (!cueId || !val || !Array.isArray(val.chunks)) continue;
+        map.set(cueId, { source: 'ai', chunks: val.chunks });
+      }
+      return map;
+    }
+  }
+
   const store = await readStore();
+  if (exactOnly) {
+    const entry = store[canonicalKey];
+    const cues = entry && isValidEpisodeEntry(entry) ? decodeCompactEpisodeEntry(entry) : {};
+    for (const [cueId, val] of Object.entries(cues)) {
+      if (!cueId || !val || !Array.isArray(val.chunks)) continue;
+      map.set(cueId, { source: 'ai', chunks: val.chunks });
+    }
+    return map;
+  }
+
   const { cues } = collectMatchingEpisodeCues(store, pathnameOrKey, canonicalKey, platformId);
 
   for (const [cueId, val] of Object.entries(cues)) {
@@ -424,8 +488,8 @@ export async function loadEpisodeChunkCache(pathnameOrKey, trackKey = 'en', plat
 
 /**
  * Persist AI-analyzed entries (and entries containing user-edited chunks) in compact format.
- * Preserves previously saved cue keys for the same episode and consolidates legacy `v4|<ep>|*` keys.
- * Pure fallback entries are excluded so they can upgrade to AI results later.
+ * Uses extension-origin IndexedDB (`LP_CHUNK_DB_SAVE`) in runtime contexts and falls back
+ * to chrome.storage.local in unit test / standalone contexts.
  *
  * Accepts:
  *  - `(pathnameOrKey, trackKey, entriesMap, platformId?)`
@@ -467,19 +531,41 @@ export async function saveEpisodeChunkCache(
       chunks: val.chunks,
     };
   }
+  if (Object.keys(cuesObj).length === 0) {
+    return false;
+  }
+
+  const ep = extractEpisodeKey(pathnameOrKey, platformId);
+  const epPrefix = ep ? `v${CHUNK_CACHE_SCHEMA_VERSION}|${ep}|` : '';
+  const exactOnly = shouldUseExactTrackMatch(canonicalKey);
+
+  if (canUseRuntimeChunkDbProxy()) {
+    const resp = await sendChunkDbMessage({
+      type: 'LP_CHUNK_DB_SAVE',
+      canonicalKey,
+      epPrefix,
+      exactOnly,
+      cuesObj,
+    });
+    if (resp && resp.ok) {
+      return Boolean(resp.saved);
+    }
+  }
 
   const store = await readStore();
-  const { cues: existingCues, matchedKeys } = collectMatchingEpisodeCues(
-    store,
-    pathnameOrKey,
-    canonicalKey,
-    platformId
-  );
-
-  // Consolidate any legacy keys for this episode into the single canonical key
-  for (const oldKey of matchedKeys) {
-    if (oldKey !== canonicalKey) {
-      delete store[oldKey];
+  let existingCues = {};
+  if (exactOnly) {
+    const entry = store[canonicalKey];
+    if (entry && isValidEpisodeEntry(entry)) {
+      existingCues = decodeCompactEpisodeEntry(entry);
+    }
+  } else {
+    const collected = collectMatchingEpisodeCues(store, pathnameOrKey, canonicalKey, platformId);
+    existingCues = collected.cues;
+    for (const oldKey of collected.matchedKeys) {
+      if (oldKey !== canonicalKey) {
+        delete store[oldKey];
+      }
     }
   }
 
@@ -507,6 +593,16 @@ export async function clearEpisodeChunkCache(pathnameOrKey, platformId = '') {
   if (!ep) return false;
   const epPrefix = `v${CHUNK_CACHE_SCHEMA_VERSION}|${ep}|`;
 
+  if (canUseRuntimeChunkDbProxy()) {
+    const resp = await sendChunkDbMessage({
+      type: 'LP_CHUNK_DB_CLEAR_EPISODE',
+      epPrefix,
+    });
+    if (resp && resp.ok) {
+      return true;
+    }
+  }
+
   try {
     const store = await readStore();
     let removed = false;
@@ -526,6 +622,12 @@ export async function clearEpisodeChunkCache(pathnameOrKey, platformId = '') {
 }
 
 export async function clearAllChunkCache() {
+  if (canUseRuntimeChunkDbProxy()) {
+    const resp = await sendChunkDbMessage({ type: 'LP_CHUNK_DB_CLEAR_ALL' });
+    if (resp && resp.ok) {
+      return true;
+    }
+  }
   try {
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
       await chrome.storage.local.remove(CHUNK_CACHE_STORAGE_KEY);

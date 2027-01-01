@@ -45,6 +45,7 @@ import {
   createBookmarkClipTracker,
   cueBookmarkKey,
   loadEpisodeBookmarks,
+  resolveBookmarkPanelHighlightIndex,
   resolveBookmarkSeekTarget,
   saveEpisodeBookmarks,
   shouldCancelBookmarkClipOnSeek,
@@ -109,6 +110,10 @@ class LingsodyApp {
     });
     this.hotkeys = new HotkeyManager({
       getHotkeys: () => this.settings.get().hotkeys,
+      getExtraHotkeys: () =>
+        this.platform.capabilities?.supportsSentenceReflow
+          ? { toggleSentenceReflow: this.settings.get().sentenceReflowHotkey }
+          : null,
       isActive: () => this.isPlaybackActive() && this.isEnabled(),
       onAction: (action) => this.handleHotkeyAction(action),
     });
@@ -140,8 +145,8 @@ class LingsodyApp {
     this._lastPushedTimeAt = 0;
     this._lastHydratedGeneration = -1;
     this._rafId = 0;
-    this._lastPathname = location.pathname;
-    this._lastEpisodeKey = this._currentEpisodeKey(location.pathname);
+    this._lastPathname = this._getCurrentRoute();
+    this._lastEpisodeKey = this._currentEpisodeKey(this._lastPathname);
     this._routeTimer = null;
 
     // AI Chunk sliding-window pipeline, rewatch prompt & hover interaction state
@@ -182,57 +187,132 @@ class LingsodyApp {
     this._chunkNoticeTimer = null;
     this._chunkApiDelayCooldownByEpisode = new Map();
     this._chunkMissingKeyNotified = false;
+    this._isTabScopedAiModes = Boolean(platform.capabilities?.tabScopedAiModes);
+    this._tabChunkEnabled = false;
+    this._tabAiSync = { enabled: false, enabledEpisodeKey: '' };
     this._lastChunkEnabled = false;
+    this._lastSentenceReflow = false;
+    this._reflowNotice = null;
+    this._reflowNoticeSeq = 0;
+    this._reflowPromptActiveKey = '';
+    this._reflowPromptedEpisodeKeys = new Set();
+    this._pendingCombinedReflowChunkToast = false;
+    this._deferredChunkOnToast = false;
+    this._suppressNextChunkOffToast = false;
     this._lastChunkApiSig = '';
     this._lastChunkFilterSig = '';
     this._lastChunkCheckIdx = -2;
     this._hoverPausedByChunk = false;
   }
 
+  _getCurrentRoute() {
+    return `${location.pathname || ''}${location.search || ''}`;
+  }
+
+  _isAdShowing(state = null) {
+    if (this.clock && typeof this.clock.isAdShowing === 'function') {
+      return Boolean(this.clock.isAdShowing());
+    }
+    const resolved = state || this.adapter.getState();
+    return Boolean(resolved && resolved.adShowing);
+  }
+
   isEnabled() {
     return this.settings.get().enabled !== false;
   }
 
-  isPlaybackRoute(pathname = location.pathname) {
+  isPlaybackRoute(pathname = this._getCurrentRoute()) {
     return this.platform.isPlaybackRoute(pathname);
   }
 
   isPlaybackActive() {
-    return this.isPlaybackRoute(location.pathname) && Boolean(this.clock.getVideo());
+    return this.isPlaybackRoute(this._getCurrentRoute()) && Boolean(this.clock.getVideo());
   }
 
-  _currentEpisodeKey(pathname = location.pathname) {
+  _currentEpisodeKey(pathname = this._getCurrentRoute()) {
     return this.platform.buildNamespacedEpisodeKey(pathname);
   }
 
-  _currentPlaybackEpisodeKey(pathname = location.pathname) {
+  _currentPlaybackEpisodeKey(pathname = this._getCurrentRoute()) {
     if (!this.isPlaybackRoute(pathname)) return '';
     return this._currentEpisodeKey(pathname);
   }
 
+  _getEffectiveSettings(raw = this.settings.get()) {
+    if (!this._isTabScopedAiModes || !raw) return raw;
+    return {
+      ...raw,
+      chunkEnabled: this._tabChunkEnabled,
+      aiSync: {
+        ...(raw.aiSync || {}),
+        enabled: this._tabAiSync.enabled,
+        enabledEpisodeKey: this._tabAiSync.enabledEpisodeKey,
+      },
+    };
+  }
+
+  _setChunkEnabled(next) {
+    const enabled = Boolean(next);
+    if (this._isTabScopedAiModes) {
+      if (this._tabChunkEnabled === enabled) return Promise.resolve();
+      this._tabChunkEnabled = enabled;
+      this._handleEffectiveSettingsChange(this._getEffectiveSettings());
+      return Promise.resolve();
+    }
+    return this.settings.update({ chunkEnabled: enabled });
+  }
+
+  _setAiSyncState({ enabled, enabledEpisodeKey = '' }) {
+    const nextEnabled = Boolean(enabled);
+    const nextEpKey = nextEnabled ? String(enabledEpisodeKey || '') : '';
+    if (this._isTabScopedAiModes) {
+      const unchanged =
+        this._tabAiSync.enabled === nextEnabled &&
+        this._tabAiSync.enabledEpisodeKey === nextEpKey;
+      this._tabAiSync = { enabled: nextEnabled, enabledEpisodeKey: nextEpKey };
+      if (!unchanged) {
+        this._handleEffectiveSettingsChange(this._getEffectiveSettings());
+      } else {
+        this._pushStateToSidePanel();
+      }
+      return Promise.resolve();
+    }
+    return this.settings.updateAiSync({ enabled: nextEnabled, enabledEpisodeKey: nextEpKey });
+  }
+
   _resetAiSyncOnEpisodeChange() {
-    if (!this.settings.get().aiSync?.enabled) return;
+    if (!this._getEffectiveSettings().aiSync?.enabled) return;
     this._lastAiSyncEnabled = false;
     this.adapter.setAiSyncEnabled(false);
-    this.settings.updateAiSync({ enabled: false, enabledEpisodeKey: '' });
+    this._setAiSyncState({ enabled: false, enabledEpisodeKey: '' });
   }
 
   async init() {
     await this.settings.load();
-    const initialEpisodeKey = this._currentPlaybackEpisodeKey(location.pathname);
-    if (shouldResetAiSyncForEpisode(this.settings.get().aiSync, initialEpisodeKey)) {
+    const initialEpisodeKey = this._currentPlaybackEpisodeKey(this._getCurrentRoute());
+    if (
+      !this._isTabScopedAiModes &&
+      shouldResetAiSyncForEpisode(this.settings.get().aiSync, initialEpisodeKey)
+    ) {
       await this.settings.updateAiSync({ enabled: false, enabledEpisodeKey: '' });
     }
-    const initialSettings = this.settings.get();
+    const initialSettings = this._getEffectiveSettings();
     this._lastEnabled = this.isEnabled();
     this._lastAiSyncEnabled = Boolean(initialSettings.aiSync?.enabled);
     this._lastTrackLangSig = `${initialSettings.primary?.language || ''}|${initialSettings.secondary?.language || ''}`;
     this._lastHiddenSig = `${initialSettings.primary?.hidden ? '1' : '0'}|${initialSettings.secondary?.hidden ? '1' : '0'}`;
     this._lastChunkEnabled = Boolean(initialSettings.chunkEnabled);
+    this._lastSentenceReflow = Boolean(initialSettings.sentenceReflow);
     this._lastChunkApiSig = this._getChunkApiSignature(initialSettings);
     this._lastChunkFilterSig = this._getChunkFilterSignature(initialSettings);
     this.adapter.setNativeSuppression(this._lastEnabled);
     this.adapter.setAiSyncEnabled(this._lastAiSyncEnabled);
+    if (
+      this.platform.capabilities?.supportsSentenceReflow &&
+      typeof this.adapter.setSentenceReflow === 'function'
+    ) {
+      this.adapter.setSentenceReflow(this._lastSentenceReflow);
+    }
     this._syncPreferencesToAdapter();
 
     this.clock.start();
@@ -260,7 +340,7 @@ class LingsodyApp {
         this._dismissHover({ resume: false });
         this._hoverPausedByChunk = false;
       }
-      if (this.settings.get().chunkEnabled && this.isPlaybackActive()) {
+      if (this._getEffectiveSettings().chunkEnabled && this.isPlaybackActive()) {
         this._abortChunkPipeline();
         this._lastChunkCheckIdx = -2;
         setTimeout(() => this._maybeRunChunkPipeline(), 120);
@@ -289,163 +369,19 @@ class LingsodyApp {
       }
     });
 
-    this.settings.subscribe((nextSettings) => {
-      const nextEnabled = nextSettings.enabled !== false;
-      const enabledChanged = nextEnabled !== this._lastEnabled;
-      if (enabledChanged) {
-        this._lastEnabled = nextEnabled;
-        this.adapter.setNativeSuppression(nextEnabled);
-        if (!nextEnabled) {
-          this._cancelChunkPromptSettle();
-          this._dismissChunkCachePromptIfOpen();
-          this._abortChunkPipeline();
-          this._setChunkProgress({
-            active: false,
-            status: 'idle',
-            analyzed: 0,
-            done: 0,
-            total: 0,
-            message: '',
-          });
-          this._dismissHover({ resume: false });
-          this._hoverPausedByChunk = false;
-        }
-        if (this.ui && this.isPlaybackActive() && typeof this.ui.showToast === 'function') {
-          this.ui.showToast(
-            nextEnabled
-              ? t('toastExtOn', undefined, 'Lingsody ON')
-              : t('toastExtOff', undefined, 'Lingsody OFF')
-          );
-        }
-        log(`Extension toggled ${nextEnabled ? 'ON' : 'OFF'}`);
-      }
-
-      const nextAiSyncEnabled = Boolean(nextSettings.aiSync?.enabled);
-      const nextTrackLangSig = `${nextSettings.primary?.language || ''}|${nextSettings.secondary?.language || ''}`;
-      const nextHiddenSig = `${nextSettings.primary?.hidden ? '1' : '0'}|${nextSettings.secondary?.hidden ? '1' : '0'}`;
-      const aiSyncEnabledChanged = nextAiSyncEnabled !== this._lastAiSyncEnabled;
-      const trackLangChanged = nextTrackLangSig !== this._lastTrackLangSig;
-      const hiddenChanged = nextHiddenSig !== this._lastHiddenSig;
-      this._lastAiSyncEnabled = nextAiSyncEnabled;
-      this._lastTrackLangSig = nextTrackLangSig;
-      this._lastHiddenSig = nextHiddenSig;
-
-      const nextChunkEnabled = Boolean(nextSettings.chunkEnabled);
-      const nextChunkApiSig = this._getChunkApiSignature(nextSettings);
-      const nextChunkFilterSig = this._getChunkFilterSignature(nextSettings);
-      const chunkToggled = nextChunkEnabled !== this._lastChunkEnabled;
-      const chunkApiChanged = nextChunkApiSig !== this._lastChunkApiSig;
-      const chunkFilterChanged = nextChunkFilterSig !== this._lastChunkFilterSig;
-      this._lastChunkEnabled = nextChunkEnabled;
-      this._lastChunkApiSig = nextChunkApiSig;
-      this._lastChunkFilterSig = nextChunkFilterSig;
-
-      if (chunkFilterChanged) {
-        // 0ms client-side filter update — zero API calls, instant overlay + side panel sync
-        this._chunkRevision += 1;
-        this._refreshUiChunks({ force: true });
-      }
-
-      if (chunkApiChanged) {
-        const autoPreprocess = nextSettings.chunkApi?.autoPreprocess !== false;
-        if (!autoPreprocess) {
-          this._chunkContinueKeys.clear();
-        } else {
-          this._chunkReadOnlyKeys.clear();
-        }
-        this._chunkAuthError = false;
-        this._chunkQuotaStopped = false;
-        this._chunkConsecutive429 = 0;
-        this._chunkConsecutive5xx = 0;
-        this._chunkServerCooldownUntil = 0;
-        this._chunkMissingKeyNotified = false;
-        this._wordMeaningCache.clear();
-        this._wordMeaningInFlight.clear();
-        this._wordLookupFailedUntil.clear();
-        this._clearChunkNotice({ onlyTransient: false });
-        this._abortChunkPipeline();
-        // Model-independent cache: keep persisted AI/user chunks intact, drop only local fallback entries
-        let droppedFallback = false;
-        for (const [cid, entry] of this._chunkCache.entries()) {
-          if (entry && entry.source === 'fallback') {
-            this._chunkCache.delete(cid);
-            droppedFallback = true;
-          }
-        }
-        if (droppedFallback) {
-          this._chunkRevision += 1;
-          this._refreshUiChunks({ force: false });
-        }
-      }
-
-      if (chunkToggled) {
-        if (!nextChunkEnabled) {
-          this._cancelChunkPromptSettle();
-          this._dismissChunkCachePromptIfOpen();
-          this._abortChunkPipeline();
-          this._setChunkProgress({
-            active: false,
-            status: 'idle',
-            analyzed: 0,
-            done: 0,
-            total: 0,
-            message: '',
-          });
-          this._dismissHover({ resume: false });
-          this._hoverPausedByChunk = false;
-        }
-        if (this.ui && this.isPlaybackActive() && typeof this.ui.showToast === 'function') {
-          if (!nextChunkEnabled) {
-            this.ui.showToast(t('toastChunkOff', undefined, 'AI Chunk Mode OFF'));
-          } else {
-            const hasKey = Boolean(String(nextSettings.chunkApi?.apiKey || '').trim());
-            const autoPreprocess = nextSettings.chunkApi?.autoPreprocess !== false;
-            if (!hasKey && autoPreprocess && !this._chunkMissingKeyNotified) {
-              this.ui.showToast(
-                t(
-                  'toastChunkOnNoKey',
-                  undefined,
-                  'AI Chunk Mode ON · Add a Chunk API key for AI analysis (using built-in dictionary)'
-                )
-              );
-            } else {
-              this.ui.showToast(t('toastChunkOn', undefined, 'AI Chunk Mode ON'));
-            }
-          }
-        }
-      }
-
-      this.adapter.setAiSyncEnabled(nextAiSyncEnabled);
-      if (trackLangChanged) {
-        this._syncPreferencesToAdapter();
-      }
-      this._syncUi();
-      if (nextEnabled && nextChunkEnabled && (enabledChanged || chunkToggled || chunkApiChanged)) {
-        this._lastChunkCheckIdx = -2;
-        this._maybeRunChunkPipeline({ force: true });
-      }
-      // Skip full cue-snapshot IPC to Side Panel on pure style/rhythm slider drags (zero drag jank)
-      if (
-        enabledChanged ||
-        aiSyncEnabledChanged ||
-        trackLangChanged ||
-        hiddenChanged ||
-        chunkToggled ||
-        chunkApiChanged ||
-        chunkFilterChanged
-      ) {
-        this._pushStateToSidePanel({ forceChunkHighlights: chunkToggled || chunkFilterChanged });
-      }
+    this.settings.subscribe((rawSettings) => {
+      this._handleEffectiveSettingsChange(this._getEffectiveSettings(rawSettings));
     });
 
     this.adapter.subscribe((state) => {
       this._clearSeekAnchor();
       this._rhythmTrackSig = '';
-      // Sync pathname immediately when cues arrive so a delayed _routeTimer tick never cancels a fresh modal
-      const currentEpKey = this._currentEpisodeKey(location.pathname);
+      // Sync route immediately when cues arrive so a delayed _routeTimer tick never cancels a fresh modal
+      const currentRoute = this._getCurrentRoute();
+      const currentEpKey = this._currentEpisodeKey(currentRoute);
       const episodeChanged = currentEpKey !== this._lastEpisodeKey;
-      if (location.pathname !== this._lastPathname) {
-        this._lastPathname = location.pathname;
+      if (currentRoute !== this._lastPathname) {
+        this._lastPathname = currentRoute;
       }
 
       if (state.generation !== this._lastHydratedGeneration && this.isPlaybackRoute()) {
@@ -476,7 +412,7 @@ class LingsodyApp {
           this._refreshUiChunks({ force: false });
         }
       }
-      if (this.settings.get().chunkEnabled && state.primary?.cues?.length > 0) {
+      if (this._getEffectiveSettings().chunkEnabled && state.primary?.cues?.length > 0) {
         this._maybeRunChunkPipeline();
       }
       this._pushStateToSidePanel();
@@ -484,7 +420,7 @@ class LingsodyApp {
 
     this.clock.onVideoChange(() => {
       this._syncUi();
-      if (this.settings.get().chunkEnabled && this.isPlaybackActive()) {
+      if (this._getEffectiveSettings().chunkEnabled && this.isPlaybackActive()) {
         this._maybeRunChunkPipeline();
       }
       this._pushStateToSidePanel();
@@ -521,7 +457,7 @@ class LingsodyApp {
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         this._pushStateToSidePanel();
-        if (this.settings.get().chunkEnabled && this.isPlaybackActive()) {
+        if (this._getEffectiveSettings().chunkEnabled && this.isPlaybackActive()) {
           this._maybeRunChunkPipeline();
         }
       }
@@ -531,12 +467,271 @@ class LingsodyApp {
     log(`Lingsody initialized for ${this.platform.displayName}`);
   }
 
+  _handleEffectiveSettingsChange(nextSettings) {
+    if (!nextSettings) return;
+    const nextEnabled = nextSettings.enabled !== false;
+    const enabledChanged = nextEnabled !== this._lastEnabled;
+    if (enabledChanged) {
+      this._lastEnabled = nextEnabled;
+      this.adapter.setNativeSuppression(nextEnabled);
+      if (!nextEnabled) {
+        this._deferredChunkOnToast = false;
+        this._cancelChunkPromptSettle();
+        this._dismissChunkCachePromptIfOpen();
+        this._dismissSentenceReflowPromptIfOpen();
+        this._abortChunkPipeline();
+        this._setChunkProgress({
+          active: false,
+          status: 'idle',
+          analyzed: 0,
+          done: 0,
+          total: 0,
+          message: '',
+        });
+        this._dismissHover({ resume: false });
+        this._hoverPausedByChunk = false;
+      }
+      if (this.ui && this.isPlaybackActive() && typeof this.ui.showToast === 'function') {
+        this.ui.showToast(
+          nextEnabled
+            ? t('toastExtOn', undefined, 'Lingsody ON')
+            : t('toastExtOff', undefined, 'Lingsody OFF')
+        );
+      }
+      log(`Extension toggled ${nextEnabled ? 'ON' : 'OFF'}`);
+    }
+
+    const nextAiSyncEnabled = Boolean(nextSettings.aiSync?.enabled);
+    const nextTrackLangSig = `${nextSettings.primary?.language || ''}|${nextSettings.secondary?.language || ''}`;
+    const nextHiddenSig = `${nextSettings.primary?.hidden ? '1' : '0'}|${nextSettings.secondary?.hidden ? '1' : '0'}`;
+    const aiSyncEnabledChanged = nextAiSyncEnabled !== this._lastAiSyncEnabled;
+    const trackLangChanged = nextTrackLangSig !== this._lastTrackLangSig;
+    const hiddenChanged = nextHiddenSig !== this._lastHiddenSig;
+    this._lastAiSyncEnabled = nextAiSyncEnabled;
+    this._lastTrackLangSig = nextTrackLangSig;
+    this._lastHiddenSig = nextHiddenSig;
+
+    const nextChunkEnabled = Boolean(nextSettings.chunkEnabled);
+    const nextSentenceReflow = Boolean(nextSettings.sentenceReflow);
+    const nextChunkApiSig = this._getChunkApiSignature(nextSettings);
+    const nextChunkFilterSig = this._getChunkFilterSignature(nextSettings);
+    const chunkToggled = nextChunkEnabled !== this._lastChunkEnabled;
+    const sentenceReflowToggled =
+      Boolean(this.platform.capabilities?.supportsSentenceReflow) &&
+      nextSentenceReflow !== this._lastSentenceReflow;
+    const chunkApiChanged = nextChunkApiSig !== this._lastChunkApiSig;
+    const chunkFilterChanged = nextChunkFilterSig !== this._lastChunkFilterSig;
+    this._lastChunkEnabled = nextChunkEnabled;
+    this._lastSentenceReflow = nextSentenceReflow;
+    this._lastChunkApiSig = nextChunkApiSig;
+    this._lastChunkFilterSig = nextChunkFilterSig;
+
+    if (sentenceReflowToggled) {
+      const primaryTrack = this.adapter.getState().primary?.track || null;
+      const isManualTrack = Boolean(primaryTrack && !primaryTrack.isAutoGenerated);
+      if (typeof this.adapter.setSentenceReflow === 'function') {
+        this.adapter.setSentenceReflow(nextSentenceReflow);
+      }
+      this._clearSeekAnchor();
+      this._cancelBookmarkClipPlayback();
+      this._rhythmRepeatCue = null;
+      this._rhythmRepeatLanded = false;
+      this._dismissHover({ resume: false });
+      this._hoverPausedByChunk = false;
+
+      const isCombinedChunkReflow = Boolean(
+        !isManualTrack && nextSentenceReflow && this._pendingCombinedReflowChunkToast
+      );
+      this._pendingCombinedReflowChunkToast = false;
+      const isSingleWrap = nextSettings.primary?.lineWrap === 'single';
+
+      const noticeText = isManualTrack
+        ? t(
+            'noticeSentenceReflowManualOnly',
+            undefined,
+            'Sentence Reflow applies to auto-generated ([Auto]) captions only'
+          )
+        : nextSentenceReflow
+          ? isCombinedChunkReflow
+            ? isSingleWrap
+              ? t(
+                  'noticeSentenceReflowWithChunkOnMultiHint',
+                  undefined,
+                  'Sentence Reflow + AI Chunk ON · Analyzing by sentence (Multi-line recommended)'
+                )
+              : t(
+                  'noticeSentenceReflowWithChunkOn',
+                  undefined,
+                  'Sentence Reflow + AI Chunk ON · Analyzing & saving chunks by sentence'
+                )
+            : isSingleWrap
+              ? t(
+                  'noticeSentenceReflowOnMultiHint',
+                  undefined,
+                  'Sentence Reflow ON · Chunks & bookmarks saved per mode (Multi-line recommended)'
+                )
+              : t(
+                  'noticeSentenceReflowOn',
+                  undefined,
+                  'Sentence Reflow ON · AI chunks & bookmarks are saved per mode'
+                )
+          : t(
+              'noticeSentenceReflowOff',
+              undefined,
+              'Sentence Reflow OFF · Restored original YouTube caption units'
+            );
+      this._reflowNotice = {
+        id: `reflow-${++this._reflowNoticeSeq}`,
+        text: noticeText,
+        variant: isManualTrack ? 'warn' : 'info',
+        autoDismissMs: 5000,
+        expiresAt: Date.now() + 5000,
+      };
+      if (this.ui && this.isPlaybackActive() && typeof this.ui.showToast === 'function') {
+        this.ui.showToast(noticeText);
+      }
+      if (!isManualTrack) {
+        this._cancelChunkPromptSettle();
+        this._dismissChunkCachePromptIfOpen();
+        this._abortChunkPipeline();
+        this._chunkCache.clear();
+        this._chunkHydratedKey = '';
+        this._chunkHydratedCount = 0;
+        this._chunkHydratingPromise = null;
+        this._chunkRevision += 1;
+        this._lastChunkCheckIdx = -2;
+        this._refreshUiChunks({ force: true });
+      }
+    }
+
+    if (chunkFilterChanged) {
+      // 0ms client-side filter update — zero API calls, instant overlay + side panel sync
+      this._chunkRevision += 1;
+      this._refreshUiChunks({ force: true });
+    }
+
+    if (chunkApiChanged) {
+      const autoPreprocess = nextSettings.chunkApi?.autoPreprocess !== false;
+      if (!autoPreprocess) {
+        this._chunkContinueKeys.clear();
+      } else {
+        this._chunkReadOnlyKeys.clear();
+      }
+      this._chunkAuthError = false;
+      this._chunkQuotaStopped = false;
+      this._chunkConsecutive429 = 0;
+      this._chunkConsecutive5xx = 0;
+      this._chunkServerCooldownUntil = 0;
+      this._chunkMissingKeyNotified = false;
+      this._wordMeaningCache.clear();
+      this._wordMeaningInFlight.clear();
+      this._wordLookupFailedUntil.clear();
+      this._clearChunkNotice({ onlyTransient: false });
+      this._abortChunkPipeline();
+      // Model-independent cache: keep persisted AI/user chunks intact, drop only local fallback entries
+      let droppedFallback = false;
+      for (const [cid, entry] of this._chunkCache.entries()) {
+        if (entry && entry.source === 'fallback') {
+          this._chunkCache.delete(cid);
+          droppedFallback = true;
+        }
+      }
+      if (droppedFallback) {
+        this._chunkRevision += 1;
+        this._refreshUiChunks({ force: false });
+      }
+    }
+
+    if (chunkToggled) {
+      if (!nextChunkEnabled) {
+        this._deferredChunkOnToast = false;
+        this._cancelChunkPromptSettle();
+        this._dismissChunkCachePromptIfOpen();
+        this._dismissSentenceReflowPromptIfOpen();
+        this._abortChunkPipeline();
+        this._setChunkProgress({
+          active: false,
+          status: 'idle',
+          analyzed: 0,
+          done: 0,
+          total: 0,
+          message: '',
+        });
+        this._dismissHover({ resume: false });
+        this._hoverPausedByChunk = false;
+      }
+      if (this.ui && this.isPlaybackActive() && typeof this.ui.showToast === 'function') {
+        if (!nextChunkEnabled) {
+          if (this._suppressNextChunkOffToast) {
+            this._suppressNextChunkOffToast = false;
+          } else {
+            this.ui.showToast(t('toastChunkOff', undefined, 'AI Chunk Mode OFF'));
+          }
+        } else if (this._willPromptSentenceReflowOnChunk(nextSettings)) {
+          this._deferredChunkOnToast = true;
+        } else {
+          this._deferredChunkOnToast = false;
+          this._showChunkOnToast(nextSettings);
+        }
+      }
+    }
+
+    this.adapter.setAiSyncEnabled(nextAiSyncEnabled);
+    if (trackLangChanged) {
+      this._syncPreferencesToAdapter();
+    }
+    this._syncUi();
+    if (
+      nextEnabled &&
+      nextChunkEnabled &&
+      (enabledChanged || chunkToggled || chunkApiChanged || sentenceReflowToggled)
+    ) {
+      this._lastChunkCheckIdx = -2;
+      this._maybeRunChunkPipeline({ force: true });
+    }
+    // Skip full cue-snapshot IPC to Side Panel on pure style/rhythm slider drags (zero drag jank)
+    if (
+      enabledChanged ||
+      aiSyncEnabledChanged ||
+      trackLangChanged ||
+      hiddenChanged ||
+      chunkToggled ||
+      sentenceReflowToggled ||
+      chunkApiChanged ||
+      chunkFilterChanged
+    ) {
+      this._pushStateToSidePanel({
+        forceChunkHighlights: chunkToggled || chunkFilterChanged || sentenceReflowToggled,
+      });
+    }
+  }
+
+  _resolvePanelPrimaryIndex(primaryCues, rawPrimaryIndex, currentTime, adShowing) {
+    return resolveBookmarkPanelHighlightIndex(primaryCues, rawPrimaryIndex, {
+      bookmarkFilterActive: this._bookmarkFilterActive,
+      adShowing,
+      currentTime,
+      activeClip:
+        this._activeClipStop && !this._activeClipStop.isSubtitleReplay
+          ? this._activeClipStop
+          : null,
+      finishedClip: this._lastFinishedBookmarkClip,
+    });
+  }
+
   _buildSidePanelSnapshot({ includeChunkHighlights = true, adapterState = null } = {}) {
     const resolvedAdapterState = adapterState || this.adapter.getState();
     const currentTime = this.clock.getTime();
+    const adShowing = this._isAdShowing(resolvedAdapterState);
     const primaryCues = resolvedAdapterState.primary.cues || [];
-    const primaryIndex = cueIndexAt(primaryCues, currentTime);
-    const chunkEnabled = Boolean(this.settings.get().chunkEnabled);
+    const rawPrimaryIndex = adShowing ? -1 : cueIndexAt(primaryCues, currentTime);
+    const primaryIndex = this._resolvePanelPrimaryIndex(
+      primaryCues,
+      rawPrimaryIndex,
+      currentTime,
+      adShowing
+    );
+    const chunkEnabled = Boolean(this._getEffectiveSettings().chunkEnabled);
 
     const activeChunkNotice =
       this._chunkNotice &&
@@ -563,18 +758,29 @@ class LingsodyApp {
       revision: this._chunkRevision,
     };
 
+    const activeReflowNotice =
+      this._reflowNotice &&
+      (!this._reflowNotice.expiresAt || this._reflowNotice.expiresAt > Date.now())
+        ? this._reflowNotice
+        : null;
+
     const snapshot = {
       ok: true,
       platformId: this.platform.id,
       platformDisplayName: this.platform.displayName,
       episodeKey: this._currentEpisodeKey(),
-      pathname: location.pathname,
+      pathname: this._getCurrentRoute(),
       playbackActive: this.isPlaybackActive(),
+      adShowing: this._isAdShowing(resolvedAdapterState),
+      hasTracks: Array.isArray(resolvedAdapterState?.tracks) && resolvedAdapterState.tracks.length > 0,
       paused: this.clock.isPaused(),
       currentTime,
       primaryIndex,
       dragSlot: this.ui && typeof this.ui.getDragMode === 'function' ? this.ui.getDragMode() : null,
       bookmarkFilterActive: this._bookmarkFilterActive,
+      reflowNotice: activeReflowNotice,
+      tabChunkEnabled: this._tabChunkEnabled,
+      tabAiSync: { ...this._tabAiSync },
       chunkState,
       chunkStats,
       chunkRevision: this._chunkRevision,
@@ -596,7 +802,7 @@ class LingsodyApp {
     const adapterState = this.adapter.getState();
     const primary = adapterState.primary;
     const primaryCues = primary?.cues || [];
-    const chunkEnabled = Boolean(this.settings.get().chunkEnabled);
+    const chunkEnabled = Boolean(this._getEffectiveSettings().chunkEnabled);
     const cueSig = `${adapterState.generation}|${primary?.track?.id || ''}|${primaryCues.length}|${primaryCues[0]?.id || ''}|${primaryCues[primaryCues.length - 1]?.id || ''}`;
     const cuesChangedWithCache =
       chunkEnabled &&
@@ -639,6 +845,22 @@ class LingsodyApp {
 
       if (message.type === 'DLP_GET_STATE') {
         safeSendResponse(this._buildSidePanelSnapshot({ includeChunkHighlights: true }));
+        return;
+      }
+
+      if (message.type === 'DLP_SET_TAB_CHUNK_ENABLED') {
+        this._setChunkEnabled(Boolean(message.enabled));
+        safeSendResponse({ ok: true, tabChunkEnabled: this._tabChunkEnabled });
+        return;
+      }
+
+      if (message.type === 'DLP_SET_TAB_AI_SYNC') {
+        this._setAiSyncState({
+          enabled: Boolean(message.enabled),
+          enabledEpisodeKey:
+            typeof message.enabledEpisodeKey === 'string' ? message.enabledEpisodeKey : '',
+        });
+        safeSendResponse({ ok: true, tabAiSync: { ...this._tabAiSync } });
         return;
       }
 
@@ -769,9 +991,11 @@ class LingsodyApp {
       }
 
       if (message.type === 'DLP_GET_AI_CONTEXT') {
+        const adShowing = this._isAdShowing();
         safeSendResponse({
           ok: true,
-          playbackActive: this.isPlaybackActive(),
+          playbackActive: this.isPlaybackActive() && !adShowing,
+          adShowing,
           paused: this.clock.isPaused(),
           currentTime: this.clock.getTime(),
           baseCues: this.adapter.getBasePrimaryCues(),
@@ -795,7 +1019,7 @@ class LingsodyApp {
       if (message.type === 'DLP_CONTINUE_CHUNK_ANALYSIS') {
         (async () => {
           try {
-            const s = this.settings.get();
+            const s = this._getEffectiveSettings();
             const primary = this.adapter.getState().primary;
             if (
               !s.enabled ||
@@ -864,7 +1088,7 @@ class LingsodyApp {
       if (message.type === 'DLP_REANALYZE_CURRENT_EPISODE') {
         (async () => {
           try {
-            const s = this.settings.get();
+            const s = this._getEffectiveSettings();
             const primary = this.adapter.getState().primary;
             if (
               !s.enabled ||
@@ -997,6 +1221,27 @@ class LingsodyApp {
         return true;
       }
 
+      if (message.type === 'DLP_RELOAD_CHUNK_CACHE') {
+        (async () => {
+          try {
+            this._chunkHydratedKey = '';
+            this._chunkHydratedCount = 0;
+            this._chunkHydratingPromise = null;
+            await this._ensureChunkCacheHydrated();
+            this._chunkRevision += 1;
+            this._refreshUiChunks({ force: true });
+            this._pushStateToSidePanel({ forceChunkHighlights: true });
+            safeSendResponse({ ok: true, cachedCount: this._chunkCache.size });
+          } catch (err) {
+            safeSendResponse({
+              ok: false,
+              error: String(err && err.message ? err.message : err),
+            });
+          }
+        })();
+        return true;
+      }
+
       if (message.type === 'DLP_CLEAR_CHUNK_CACHE') {
         (async () => {
           try {
@@ -1036,7 +1281,7 @@ class LingsodyApp {
             if (this.ui && this.isPlaybackActive() && typeof this.ui.showToast === 'function') {
               this.ui.showToast(t('toastChunkCacheCleared', undefined, 'Chunk cache cleared'));
             }
-            const s = this.settings.get();
+            const s = this._getEffectiveSettings();
             const hydrateKey = this._getCurrentChunkHydrateKey();
             const allowAutoRegen =
               s.enabled !== false &&
@@ -1069,8 +1314,10 @@ class LingsodyApp {
           };
           this.adapter.applyAiSyncResult(result, { forceEnable: true });
           const currentEpKey = this._currentPlaybackEpisodeKey();
-          this._lastAiSyncEnabled = true;
-          this.settings.updateAiSync({ enabled: true, enabledEpisodeKey: currentEpKey });
+          if (!this._isTabScopedAiModes) {
+            this._lastAiSyncEnabled = true;
+          }
+          this._setAiSyncState({ enabled: true, enabledEpisodeKey: currentEpKey });
           saveEpisodeAiSync(this._currentEpisodeKey(), result, this.platform.id).catch(() => {});
           const sStr = this._formatOffset(message.startOffset || 0);
           if (this.ui && typeof this.ui.showToast === 'function') {
@@ -1126,13 +1373,21 @@ class LingsodyApp {
   async _mountUiIfAvailable() {
     try {
       const uiMod = await import('../ui/app-ui.js');
+      const uiSettingsProxy = {
+        get: () => this._getEffectiveSettings(),
+        update: (patch, platformId) => this.settings.update(patch, platformId),
+        updateTrack: (slot, patch, platformId) => this.settings.updateTrack(slot, patch, platformId),
+      };
       const uiOptions = {
-        settings: this.settings,
+        settings: uiSettingsProxy,
         triggerAnchor: this.platform.triggerAnchor,
         theme: this.platform.theme || null,
         onOpenSidePanel: () => this._openSidePanel(),
         onToggleChunk: (nextEnabled) => {
-          this.settings.update({ chunkEnabled: Boolean(nextEnabled) });
+          this._setChunkEnabled(Boolean(nextEnabled));
+        },
+        onToggleSentenceReflow: () => {
+          this.handleToggleSentenceReflow();
         },
         onDragEnd: () => {
           this._pushStateToSidePanel();
@@ -1162,7 +1417,7 @@ class LingsodyApp {
 
       if (this.ui) {
         this._syncUi();
-        if (this.settings.get().chunkEnabled && this.isPlaybackActive()) {
+        if (this._getEffectiveSettings().chunkEnabled && this.isPlaybackActive()) {
           this._maybeRunChunkPipeline();
         }
         log('Shadow DOM overlay mounted');
@@ -1199,19 +1454,19 @@ class LingsodyApp {
     if (!this.ui || typeof this.ui.sync !== 'function') return;
     this.ui.sync({
       playbackActive: this.isPlaybackActive(),
-      settings: this.settings.get(),
+      settings: this._getEffectiveSettings(),
       adapterState: this.adapter.getState(),
       currentTime: this.clock.getTime(),
     });
   }
 
   async _restoreCachedAiSyncForCurrentRoute() {
-    const pathname = location.pathname;
+    const pathname = this._getCurrentRoute();
     if (!this.isPlaybackRoute(pathname)) return;
     const epKey = this._currentEpisodeKey(pathname);
     if (!epKey) return;
     const cached = await loadEpisodeAiSync(epKey, this.platform.id);
-    if (!cached || location.pathname !== pathname) return;
+    if (!cached || this._getCurrentRoute() !== pathname) return;
     const current = this.adapter.getState().aiSync;
     if (
       current &&
@@ -1225,7 +1480,7 @@ class LingsodyApp {
   }
 
   async _loadBookmarksForCurrentRoute() {
-    const pathname = location.pathname;
+    const pathname = this._getCurrentRoute();
     if (!this.isPlaybackRoute(pathname)) {
       this._starredKeys = new Set();
       return this._starredKeys;
@@ -1236,7 +1491,7 @@ class LingsodyApp {
       return this._starredKeys;
     }
     const loaded = await loadEpisodeBookmarks(epKey, this.platform.id);
-    if (location.pathname !== pathname) return this._starredKeys;
+    if (this._getCurrentRoute() !== pathname) return this._starredKeys;
     this._starredKeys = loaded;
     if (this._starredKeys.size === 0 && this._bookmarkFilterActive) {
       this._bookmarkFilterActive = false;
@@ -1366,10 +1621,11 @@ class LingsodyApp {
   }
 
   _checkRoute() {
-    if (location.pathname !== this._lastPathname) {
-      const nextEpKey = this._currentEpisodeKey(location.pathname);
+    const currentRoute = this._getCurrentRoute();
+    if (currentRoute !== this._lastPathname) {
+      const nextEpKey = this._currentEpisodeKey(currentRoute);
       const episodeChanged = nextEpKey !== this._lastEpisodeKey;
-      this._lastPathname = location.pathname;
+      this._lastPathname = currentRoute;
       this._lastEpisodeKey = nextEpKey;
       if (episodeChanged || !this.isPlaybackRoute()) {
         this._resetAiSyncOnEpisodeChange();
@@ -1392,7 +1648,7 @@ class LingsodyApp {
       this._syncUi();
       this._restoreCachedAiSyncForCurrentRoute();
       this._loadBookmarksForCurrentRoute();
-      if (this.settings.get().chunkEnabled && this.isPlaybackActive()) {
+      if (this._getEffectiveSettings().chunkEnabled && this.isPlaybackActive()) {
         this._maybeRunChunkPipeline();
       }
       this._pushStateToSidePanel({ forceChunkHighlights: true });
@@ -1404,10 +1660,11 @@ class LingsodyApp {
       if (this.ui && this.isPlaybackActive() && this.isEnabled()) {
         const currentTime = this.clock.getTime();
         const state = this.adapter.getState();
+        const adShowing = this._isAdShowing(state);
         const primaryCues = state.primary.cues;
         const secondaryCues = state.secondary.cues;
-        const pIdx = cueIndexAt(primaryCues, currentTime);
-        const sIdx = cueIndexAt(secondaryCues, currentTime);
+        const pIdx = adShowing ? -1 : cueIndexAt(primaryCues, currentTime);
+        const sIdx = adShowing ? -1 : cueIndexAt(secondaryCues, currentTime);
         const primaryCue = pIdx >= 0 ? primaryCues[pIdx] : null;
         const secondaryCue = sIdx >= 0 ? secondaryCues[sIdx] : null;
         const paused = this.clock.isPaused();
@@ -1454,7 +1711,8 @@ class LingsodyApp {
         }
 
         if (
-          this.settings.get().chunkEnabled &&
+          !adShowing &&
+          this._getEffectiveSettings().chunkEnabled &&
           primaryCues.length > 0 &&
           pIdx >= 0 &&
           pIdx !== this._lastChunkCheckIdx
@@ -1463,7 +1721,7 @@ class LingsodyApp {
           this._maybeRunChunkPipeline();
         }
 
-        if (this._activeClipStop) {
+        if (!adShowing && this._activeClipStop) {
           const tracker = this._activeClipStop;
           const action = stepBookmarkClipTracker(tracker, {
             currentTime,
@@ -1519,23 +1777,30 @@ class LingsodyApp {
           }
         }
 
+        const panelPrimaryIndex = this._resolvePanelPrimaryIndex(
+          primaryCues,
+          pIdx,
+          currentTime,
+          adShowing
+        );
+
         const shouldPushTime =
-          pIdx !== this._lastPushedPrimaryIndex ||
+          panelPrimaryIndex !== this._lastPushedPrimaryIndex ||
           paused !== this._lastPushedPaused ||
           (!paused && nowMs - this._lastPushedTimeAt >= 2000);
 
         if (shouldPushTime) {
-          this._lastPushedPrimaryIndex = pIdx;
+          this._lastPushedPrimaryIndex = panelPrimaryIndex;
           this._lastPushedPaused = paused;
           this._lastPushedTimeAt = nowMs;
           safeRuntimeSend({
             type: 'DLP_TIME_UPDATE',
             platformId: this.platform.id,
             episodeKey: this._currentEpisodeKey(),
-            pathname: location.pathname,
+            pathname: this._getCurrentRoute(),
             paused,
             currentTime,
-            primaryIndex: pIdx,
+            primaryIndex: panelPrimaryIndex,
             hasCues: primaryCues.length > 0,
           });
         }
@@ -1546,7 +1811,7 @@ class LingsodyApp {
   }
 
   handleTogglePlayPause() {
-    if (this._chunkPromptActiveKey) return;
+    if (this._chunkPromptActiveKey || this._reflowPromptActiveKey) return;
     this._hoverPausedByChunk = false;
     if (this.clock.isPaused()) {
       Promise.resolve(this.clock.resume()).catch(() => {});
@@ -1567,6 +1832,8 @@ class LingsodyApp {
       this.handleToggleChunkMode();
     } else if (action === 'toggleRhythm') {
       this.handleToggleRhythmMode();
+    } else if (action === 'toggleSentenceReflow') {
+      this.handleToggleSentenceReflow();
     } else if (action === 'togglePrimaryHide') {
       this.handleToggleSubtitleHide('primary');
     } else if (action === 'toggleSecondaryHide') {
@@ -1694,8 +1961,15 @@ class LingsodyApp {
   }
 
   async handleToggleChunkMode() {
-    const next = !Boolean(this.settings.get().chunkEnabled);
-    await this.settings.update({ chunkEnabled: next });
+    const next = !Boolean(this._getEffectiveSettings().chunkEnabled);
+    await this._setChunkEnabled(next);
+    this._focusVideoPlayer();
+  }
+
+  async handleToggleSentenceReflow() {
+    if (!this.platform.capabilities?.supportsSentenceReflow) return;
+    const next = !Boolean(this.settings.get().sentenceReflow);
+    await this.settings.update({ sentenceReflow: next });
     this._focusVideoPlayer();
   }
 
@@ -2067,6 +2341,52 @@ class LingsodyApp {
     }
   }
 
+  _dismissSentenceReflowPromptIfOpen() {
+    this._reflowPromptActiveKey = '';
+    this._removeChunkPromptPlayGuard();
+    if (this.ui && typeof this.ui.dismissSentenceReflowPrompt === 'function') {
+      this.ui.dismissSentenceReflowPrompt();
+    }
+  }
+
+  _showChunkOnToast(settings) {
+    if (!this.ui || !this.isPlaybackActive() || typeof this.ui.showToast !== 'function') return;
+    const hasKey = Boolean(String(settings?.chunkApi?.apiKey || '').trim());
+    const autoPreprocess = settings?.chunkApi?.autoPreprocess !== false;
+    if (!hasKey && autoPreprocess && !this._chunkMissingKeyNotified) {
+      this.ui.showToast(
+        t(
+          'toastChunkOnNoKey',
+          undefined,
+          'AI Chunk Mode ON · Add a Chunk API key for AI analysis (using built-in dictionary)'
+        )
+      );
+    } else {
+      this.ui.showToast(t('toastChunkOn', undefined, 'AI Chunk Mode ON'));
+    }
+  }
+
+  _willPromptSentenceReflowOnChunk(settings = this._getEffectiveSettings()) {
+    if (!this.platform.capabilities?.supportsSentenceReflow) return false;
+    if (!settings || settings.enabled === false || !settings.chunkEnabled) return false;
+    if (settings.sentenceReflow) return false;
+    if (settings.promptSentenceReflowOnChunk === false) return false;
+    if (!this.isPlaybackActive()) return false;
+    const epKey = this._currentEpisodeKey();
+    if (!epKey || this._reflowPromptedEpisodeKeys.has(epKey)) return false;
+    const primary = this.adapter.getState().primary;
+    if (
+      !primary ||
+      primary.status !== 'ready' ||
+      !primary.cues?.length ||
+      !primary.track?.isAutoGenerated ||
+      !isEnglishSubtitleTrack(primary.track, primary.cues)
+    ) {
+      return false;
+    }
+    return Boolean(this.ui && typeof this.ui.showSentenceReflowPrompt === 'function');
+  }
+
   _abortChunkPipeline() {
     this._chunkRunSeq += 1;
     this._chunkInFlight = false;
@@ -2082,6 +2402,8 @@ class LingsodyApp {
     if (episodeChanged) {
       this._cancelChunkPromptSettle();
       this._dismissChunkCachePromptIfOpen();
+      this._dismissSentenceReflowPromptIfOpen();
+      this._deferredChunkOnToast = false;
       this._chunkPromptedKeys.clear();
       this._chunkReadOnlyKeys.clear();
       this._chunkContinueKeys.clear();
@@ -2270,9 +2592,10 @@ class LingsodyApp {
       return filterChunksBySettings(entry.chunks, s.chunkFilter);
     }
 
-    // Block on-the-fly local fallback while rewatch modal is active or in read-only cache mode
+    // Block on-the-fly local fallback while rewatch or sentence-reflow modal is active, or in read-only cache mode
     if (
       this._chunkPromptActiveKey === hydrateKey ||
+      Boolean(this._reflowPromptActiveKey) ||
       this._chunkReadOnlyKeys.has(hydrateKey) ||
       (!autoPreprocess && !this._chunkContinueKeys.has(hydrateKey))
     ) {
@@ -2379,7 +2702,7 @@ class LingsodyApp {
     }
 
     // Transient API delay / 5xx / timeout -> 4.5s auto-dismiss + 2-minute cooldown per episode
-    const epKey = this._currentEpisodeKey() || location.pathname;
+    const epKey = this._currentEpisodeKey() || this._getCurrentRoute();
     const lastDelayAt = this._chunkApiDelayCooldownByEpisode.get(epKey) || 0;
     const now = Date.now();
     if (now - lastDelayAt >= CHUNK_API_DELAY_COOLDOWN_MS) {
@@ -2395,7 +2718,7 @@ class LingsodyApp {
   }
 
   _scheduleRewatchPromptIfEligible(hydrateKey) {
-    const s = this.settings.get();
+    const s = this._getEffectiveSettings();
     const primary = this.adapter.getState().primary;
     if (
       !s.enabled ||
@@ -2427,7 +2750,7 @@ class LingsodyApp {
   }
 
   async _openRewatchCachePrompt(hydrateKey) {
-    const s = this.settings.get();
+    const s = this._getEffectiveSettings();
     const primary = this.adapter.getState().primary;
     const primaryCues = primary?.cues || [];
     if (
@@ -2556,8 +2879,108 @@ class LingsodyApp {
     this._maybeRunChunkPipeline({ force: true, forceGenerate: true, justResolvedPrompt: true });
   }
 
+  async _openSentenceReflowPrompt(epKey) {
+    const s = this._getEffectiveSettings();
+    if (
+      !this._willPromptSentenceReflowOnChunk(s) ||
+      this._currentEpisodeKey() !== epKey ||
+      this._reflowPromptActiveKey === epKey
+    ) {
+      return;
+    }
+
+    this._reflowPromptActiveKey = epKey;
+    let shouldResumeAfterPrompt = !this.clock.isPaused();
+    if (shouldResumeAfterPrompt) {
+      this.clock.pause();
+    }
+
+    this._removeChunkPromptPlayGuard();
+    this._chunkPromptPlayGuard = (ev) => {
+      if (this._reflowPromptActiveKey !== epKey) return;
+      const target = ev?.target;
+      if (target && target.tagName === 'VIDEO') {
+        shouldResumeAfterPrompt = true;
+      }
+      if (target && typeof target.pause === 'function') {
+        try {
+          target.pause();
+        } catch {
+          // Ignore
+        }
+      }
+      this.clock.pause();
+    };
+    document.addEventListener('play', this._chunkPromptPlayGuard, true);
+
+    let choice = null;
+    try {
+      choice = await this.ui.showSentenceReflowPrompt();
+    } finally {
+      this._removeChunkPromptPlayGuard();
+      if (this._reflowPromptActiveKey === epKey) {
+        this._reflowPromptActiveKey = '';
+      }
+    }
+
+    if (!choice || choice.action === 'dismissed') {
+      this._deferredChunkOnToast = false;
+      return;
+    }
+
+    const resumePlaybackAfterPrompt = () => {
+      if (!shouldResumeAfterPrompt) return;
+      Promise.resolve(this.clock.resume()).catch(() => {});
+      setTimeout(() => {
+        if (
+          !this._reflowPromptActiveKey &&
+          !this._chunkPromptActiveKey &&
+          !this._hoverPausedByChunk &&
+          this.isPlaybackActive() &&
+          this.clock.isPaused()
+        ) {
+          Promise.resolve(this.clock.resume()).catch(() => {});
+        }
+      }, 220);
+    };
+
+    if (choice.action === 'cancel') {
+      this._deferredChunkOnToast = false;
+      this._suppressNextChunkOffToast = true;
+      await this._setChunkEnabled(false);
+      resumePlaybackAfterPrompt();
+      this._focusVideoPlayer();
+      return;
+    }
+
+    this._reflowPromptedEpisodeKeys.add(epKey);
+
+    if (choice.action === 'enableReflow') {
+      this._deferredChunkOnToast = false;
+      this._pendingCombinedReflowChunkToast = true;
+      const patch = { sentenceReflow: true };
+      if (choice.dontAskAgain) patch.promptSentenceReflowOnChunk = false;
+      await this.settings.update(patch);
+      resumePlaybackAfterPrompt();
+      this._focusVideoPlayer();
+      return;
+    }
+
+    // choice.action === 'keepOriginal'
+    if (choice.dontAskAgain) {
+      await this.settings.update({ promptSentenceReflowOnChunk: false });
+    }
+    if (this._deferredChunkOnToast) {
+      this._deferredChunkOnToast = false;
+      this._showChunkOnToast(this._getEffectiveSettings());
+    }
+    resumePlaybackAfterPrompt();
+    this._focusVideoPlayer();
+    this._maybeRunChunkPipeline({ force: true, justResolvedPrompt: true });
+  }
+
   async _maybeRunChunkPipeline({ force = false, forceGenerate = false, justResolvedPrompt = false } = {}) {
-    const s = this.settings.get();
+    const s = this._getEffectiveSettings();
     if (!s.enabled || !s.chunkEnabled || !this.isPlaybackActive()) return;
 
     const primary = this.adapter.getState().primary;
@@ -2567,15 +2990,31 @@ class LingsodyApp {
     // Guard 1: Never send non-English primary tracks to English chunk API
     if (!isEnglishSubtitleTrack(primary?.track, primaryCues)) return;
 
-    // Sync pathname immediately so _routeTimer doesn't race with hydration/modal
-    if (location.pathname !== this._lastPathname) {
-      this._lastPathname = location.pathname;
-      this._lastEpisodeKey = this._currentEpisodeKey(location.pathname);
+    // Sync route immediately so _routeTimer doesn't race with hydration/modal
+    const currentRoute = this._getCurrentRoute();
+    if (currentRoute !== this._lastPathname) {
+      this._lastPathname = currentRoute;
+      this._lastEpisodeKey = this._currentEpisodeKey(currentRoute);
     }
 
     // Step 0: Always hydrate persistent cache & evaluate rewatch prompt EVEN if currently seeking
     const { ok: hydrated, hydrateKey } = await this._ensureChunkCacheHydrated();
     if (!hydrated || !hydrateKey) return;
+
+    // Step 0.5: On fresh YouTube [Auto] chunk start while Sentence Reflow is OFF,
+    // ask once before spending API calls on un-reflowed captions
+    if (!forceGenerate) {
+      const epKey = this._currentEpisodeKey();
+      if (this._reflowPromptActiveKey) return;
+      if (this._chunkHydratedCount <= 0 && this._willPromptSentenceReflowOnChunk(s)) {
+        this._openSentenceReflowPrompt(epKey);
+        return;
+      }
+      if (this._deferredChunkOnToast) {
+        this._deferredChunkOnToast = false;
+        this._showChunkOnToast(s);
+      }
+    }
 
     // If rewatch confirmation modal is pending/open for this episode, pause pipeline until user chooses
     if (!forceGenerate) {
@@ -2676,7 +3115,8 @@ class LingsodyApp {
           !justResolvedPrompt &&
           !this.clock.isPaused() &&
           !this._hoverPausedByChunk &&
-          !this._chunkPromptActiveKey
+          !this._chunkPromptActiveKey &&
+          !this._reflowPromptActiveKey
         ) {
           pausedForPriority = true;
           this.clock.pause();
@@ -2733,7 +3173,11 @@ class LingsodyApp {
         if (waitMs > 0) {
           await new Promise((r) => setTimeout(r, waitMs));
         }
-        if (runSeq !== this._chunkRunSeq || !this.settings.get().chunkEnabled || !this.isEnabled()) {
+        if (
+          runSeq !== this._chunkRunSeq ||
+          !this._getEffectiveSettings().chunkEnabled ||
+          !this.isEnabled()
+        ) {
           return;
         }
 
@@ -2789,7 +3233,7 @@ class LingsodyApp {
   }
 
   _handleChunkHoverResume() {
-    if (this._hoverPausedByChunk && !this._chunkPromptActiveKey) {
+    if (this._hoverPausedByChunk && !this._chunkPromptActiveKey && !this._reflowPromptActiveKey) {
       this._hoverPausedByChunk = false;
       Promise.resolve(this.clock.resume()).catch(() => {});
     }

@@ -152,6 +152,20 @@ export function getStyles() {
       transition: opacity 150ms ease, transform 150ms ease;
       z-index: 35;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dlp-toast.is-compact {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 7px;
+    }
+
+    .dlp-toast.is-medium {
+      font-size: 11.5px;
+      padding: 5px 12px;
+      border-radius: 8px;
     }
 
     .dlp-toast.is-visible {
@@ -169,16 +183,17 @@ export function getStyles() {
     }
 
     .dlp-sub-layer {
-      position: fixed;
+      position: absolute;
       left: 50%;
       transform: translateX(-50%);
+      width: max-content;
+      max-width: 90%;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
       pointer-events: none;
-      max-width: 88vw;
       transition: opacity 100ms ease;
       user-select: none;
     }
@@ -198,7 +213,7 @@ export function getStyles() {
     .dlp-sub-layer.is-draggable::before {
       content: "";
       position: absolute;
-      inset: -8px -14px;
+      inset: -1px -12px 1px -12px;
       border-radius: 10px;
       border: 1.5px dashed var(--accent-bright);
       background: rgba(17, 19, 21, 0.65);
@@ -211,7 +226,7 @@ export function getStyles() {
     .dlp-drag-badge {
       display: none;
       position: absolute;
-      bottom: calc(100% + 14px);
+      bottom: calc(100% + 7px);
       left: 50%;
       transform: translateX(-50%);
       font-size: 11px;
@@ -244,13 +259,13 @@ export function getStyles() {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 90vw;
+      max-width: 100%;
     }
 
     .dlp-sub-box.is-multi,
     .dlp-sub-text.is-multi {
       white-space: pre-wrap;
-      max-width: 82vw;
+      max-width: 100%;
     }
 
     /* ============ Primary Subtitle Replay Hitbox & Chunk Hover Cushion ============ */
@@ -292,8 +307,8 @@ export function getStyles() {
     .dlp-tok.is-chunk-member {
       text-decoration: underline;
       text-decoration-style: dotted;
-      text-decoration-color: rgba(var(--accent-bright-rgb), 0.65);
-      text-underline-offset: 5px;
+      text-decoration-color: rgba(var(--accent-bright-rgb), 0.78);
+      text-underline-offset: 4px;
       text-decoration-thickness: 2.2px;
     }
 
@@ -304,8 +319,8 @@ export function getStyles() {
       text-decoration: underline;
       text-decoration-style: solid;
       text-decoration-color: var(--accent-bright);
-      text-underline-offset: 5px;
-      text-decoration-thickness: 2.5px;
+      text-underline-offset: 4px;
+      text-decoration-thickness: 2.4px;
       color: #ffffff;
     }
 

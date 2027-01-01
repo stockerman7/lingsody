@@ -3,8 +3,9 @@
 
 import { disneyPlatform } from './disney/index.js';
 import { netflixPlatform } from './netflix/index.js';
+import { youtubePlatform } from './youtube/index.js';
 
-const PLATFORMS = Object.freeze([disneyPlatform, netflixPlatform]);
+const PLATFORMS = Object.freeze([disneyPlatform, netflixPlatform, youtubePlatform]);
 const PLATFORM_MAP = new Map(PLATFORMS.map((p) => [p.id, p]));
 
 /**
@@ -24,7 +25,7 @@ export function getPlatformIds() {
 }
 
 /**
- * Looks up a PlatformDescriptor by its ID ('disney' | 'netflix').
+ * Looks up a PlatformDescriptor by its ID ('disney' | 'netflix' | 'youtube').
  * @param {string} id
  * @returns {import('./contract.js').PlatformDescriptor | null}
  */

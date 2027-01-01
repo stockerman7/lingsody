@@ -16,7 +16,7 @@ import {
   normalizeProviderId,
   sanitizeModelId,
 } from '../core/ai-providers.js';
-import { getPlatformIds } from '../platforms/registry.js';
+import { getPlatformById, getPlatformIds } from '../platforms/registry.js';
 import { ensureStorageMigrated } from './migrate.js';
 
 export const SETTINGS_STORAGE_KEY = 'lp_settings_v2';
@@ -59,6 +59,11 @@ export const DEFAULT_HOTKEYS = {
 };
 
 export const HOTKEY_ACTIONS = Object.keys(DEFAULT_HOTKEYS);
+
+export const DEFAULT_SENTENCE_REFLOW_HOTKEY = Object.freeze({
+  code: 'KeyS',
+  enabled: true,
+});
 
 export const GEMINI_MODELS = GEMINI_SYNC_MODELS;
 
@@ -220,6 +225,8 @@ export const DEFAULT_PLATFORM_OVERRIDES = {
   chunkEnabled: false,
   autoPreprocess: DEFAULT_CHUNK_API.autoPreprocess,
   promptOnCachedEpisode: DEFAULT_CHUNK_API.promptOnCachedEpisode,
+  sentenceReflow: false,
+  promptSentenceReflowOnChunk: true,
   chunkFilter: {
     preset: DEFAULT_CHUNK_FILTER.preset,
     categories: { ...DEFAULT_CHUNK_FILTER.categories },
@@ -230,6 +237,9 @@ export const DEFAULT_PLATFORM_OVERRIDES = {
 export const DEFAULT_SETTINGS = {
   enabled: true,
   chunkEnabled: false,
+  sentenceReflow: false,
+  promptSentenceReflowOnChunk: true,
+  sentenceReflowHotkey: { ...DEFAULT_SENTENCE_REFLOW_HOTKEY },
   listTextSize: 2, // 1 = small, 2 = default, 3 = large
   aiSync: { ...DEFAULT_AI_SYNC },
   chunkApi: { ...DEFAULT_CHUNK_API },
@@ -316,6 +326,18 @@ function sanitizeHex(val, fallback) {
 
 function normalizePlatformId(platformId) {
   return typeof platformId === 'string' ? platformId.trim().toLowerCase() : '';
+}
+
+function hasIsolatedDisplayStyle(platformId) {
+  const pid = normalizePlatformId(platformId);
+  if (!pid) return false;
+  return Boolean(getPlatformById(pid)?.capabilities?.isolatedDisplayStyle);
+}
+
+function hasSentenceReflowSupport(platformId) {
+  const pid = normalizePlatformId(platformId);
+  if (!pid) return false;
+  return Boolean(getPlatformById(pid)?.capabilities?.supportsSentenceReflow);
 }
 
 function sanitizeTrackStyle(raw, defaults) {
@@ -534,7 +556,7 @@ export function shouldResetAiSyncForEpisode(aiSync, currentEpisodeKey) {
  * - primary/secondary track overrides (`language`, `hidden`, `verticalPos`)
  * - per-platform learning feature toggles & profiles (`aiSyncEnabled`, `aiSyncEnabledEpisodeKey`, `chunkEnabled`, `chunkFilter`, `rhythm`)
  */
-export function extractPlatformOverrides(raw, legacyFallbacks = null) {
+export function extractPlatformOverrides(raw, legacyFallbacks = null, platformId = '') {
   const src = raw && typeof raw === 'object' ? raw : {};
   const fb = legacyFallbacks && typeof legacyFallbacks === 'object' ? legacyFallbacks : {};
 
@@ -610,7 +632,7 @@ export function extractPlatformOverrides(raw, legacyFallbacks = null) {
         ? fb.rhythm
         : null;
 
-  return {
+  const base = {
     enabled,
     showSecondaryInList,
     primary: sanitizeTrackOverride(src.primary, DEFAULT_PLATFORM_OVERRIDES.primary),
@@ -623,6 +645,41 @@ export function extractPlatformOverrides(raw, legacyFallbacks = null) {
     chunkFilter: sanitizeChunkFilter(rawChunkFilter),
     rhythm: sanitizeRhythm(rawRhythm),
   };
+
+  if (hasIsolatedDisplayStyle(platformId)) {
+    base.listTextSize = Math.round(
+      clamp(src.listTextSize, 1, 3, DEFAULT_SETTINGS.listTextSize)
+    );
+    base.primaryStyle = sanitizeTrackStyle(
+      src.primaryStyle !== undefined ? src.primaryStyle : src.primary,
+      DEFAULT_PRIMARY_STYLE
+    );
+    base.secondaryStyle = sanitizeTrackStyle(
+      src.secondaryStyle !== undefined ? src.secondaryStyle : src.secondary,
+      DEFAULT_SECONDARY_STYLE
+    );
+  }
+
+  if (
+    hasSentenceReflowSupport(platformId) ||
+    typeof src.sentenceReflow === 'boolean' ||
+    typeof src.promptSentenceReflowOnChunk === 'boolean'
+  ) {
+    base.sentenceReflow =
+      typeof src.sentenceReflow === 'boolean'
+        ? src.sentenceReflow
+        : DEFAULT_PLATFORM_OVERRIDES.sentenceReflow;
+    base.promptSentenceReflowOnChunk =
+      typeof src.promptSentenceReflowOnChunk === 'boolean'
+        ? src.promptSentenceReflowOnChunk
+        : DEFAULT_PLATFORM_OVERRIDES.promptSentenceReflowOnChunk;
+    base.sentenceReflowHotkey = sanitizeHotkeyEntry(
+      src.sentenceReflowHotkey,
+      DEFAULT_SENTENCE_REFLOW_HOTKEY
+    );
+  }
+
+  return base;
 }
 
 function sanitizeSharedSection(rawShared, flatFallback = null) {
@@ -703,7 +760,7 @@ export function sanitizeSettingsV2(raw) {
     for (const [rawPid, rawOverrides] of Object.entries(src.platforms)) {
       const pid = normalizePlatformId(rawPid);
       if (!pid || !rawOverrides || typeof rawOverrides !== 'object') continue;
-      platforms[pid] = extractPlatformOverrides(rawOverrides, legacyFallbacks);
+      platforms[pid] = extractPlatformOverrides(rawOverrides, legacyFallbacks, pid);
     }
   } else if (
     !isV2Shape &&
@@ -735,7 +792,7 @@ export function sanitizeSettingsV2(raw) {
     for (const rawPid of getPlatformIds()) {
       const pid = normalizePlatformId(rawPid);
       if (pid && !platforms[pid]) {
-        platforms[pid] = extractPlatformOverrides(null, legacyFallbacks);
+        platforms[pid] = extractPlatformOverrides(null, legacyFallbacks, pid);
       }
     }
   }
@@ -766,7 +823,7 @@ export function isPlatformEnabled(v2OrFlat, platformId = '') {
 export function setPlatformEnabledInV2(v2OrFlat, platformId, enabled) {
   const v2 = sanitizeSettingsV2(v2OrFlat);
   const pid = normalizePlatformId(platformId) || FALLBACK_PLATFORM_BUCKET;
-  const prevBucket = v2.platforms[pid] || extractPlatformOverrides(null);
+  const prevBucket = v2.platforms[pid] || extractPlatformOverrides(null, null, pid);
   return sanitizeSettingsV2({
     ...v2,
     platforms: {
@@ -789,13 +846,32 @@ export function mergePlatformSettings(v2OrFlat, platformId = '') {
   const override =
     (pid && v2.platforms[pid]) ||
     (!pid && v2.platforms[FALLBACK_PLATFORM_BUCKET]) ||
-    extractPlatformOverrides(null);
+    extractPlatformOverrides(null, null, pid);
+  const isolatedStyle = hasIsolatedDisplayStyle(pid);
+
+  const effectiveListTextSize =
+    isolatedStyle && typeof override.listTextSize === 'number'
+      ? override.listTextSize
+      : v2.shared.listTextSize;
+  const effectivePrimaryStyle =
+    isolatedStyle && override.primaryStyle
+      ? override.primaryStyle
+      : v2.shared.primaryStyle;
+  const effectiveSecondaryStyle =
+    isolatedStyle && override.secondaryStyle
+      ? override.secondaryStyle
+      : v2.shared.secondaryStyle;
 
   return {
     enabled: override.enabled,
     chunkEnabled: override.chunkEnabled,
+    sentenceReflow: Boolean(override.sentenceReflow),
+    promptSentenceReflowOnChunk: override.promptSentenceReflowOnChunk !== false,
+    sentenceReflowHotkey: override.sentenceReflowHotkey
+      ? { ...override.sentenceReflowHotkey }
+      : { ...DEFAULT_SENTENCE_REFLOW_HOTKEY },
     showSecondaryInList: override.showSecondaryInList,
-    listTextSize: v2.shared.listTextSize,
+    listTextSize: effectiveListTextSize,
     aiSync: {
       ...v2.shared.aiSync,
       providerConfigs: cloneProviderConfigs(v2.shared.aiSync.providerConfigs),
@@ -814,11 +890,11 @@ export function mergePlatformSettings(v2OrFlat, platformId = '') {
     },
     rhythm: { ...override.rhythm },
     primary: {
-      ...v2.shared.primaryStyle,
+      ...effectivePrimaryStyle,
       ...override.primary,
     },
     secondary: {
-      ...v2.shared.secondaryStyle,
+      ...effectiveSecondaryStyle,
       ...override.secondary,
     },
     hotkeys: Object.fromEntries(
@@ -960,27 +1036,35 @@ export class SettingsStore {
   async update(patch, platformId = '') {
     const src = patch && typeof patch === 'object' ? patch : {};
     const targetPid = this._resolveTargetBucket(platformId);
+    const isolatedStyle = hasIsolatedDisplayStyle(targetPid);
 
     const nextShared = { ...this._v2.shared };
     const nextPlatforms = { ...this._v2.platforms };
 
-    for (const key of [
-      'listTextSize',
-      'hotkeys',
-      'primaryStyle',
-      'secondaryStyle',
-    ]) {
-      if (src[key] !== undefined) {
-        nextShared[key] = src[key];
-      }
-    }
-
     const ensureBucket = () => {
       if (!nextPlatforms[targetPid]) {
-        nextPlatforms[targetPid] = extractPlatformOverrides(null);
+        nextPlatforms[targetPid] = extractPlatformOverrides(null, null, targetPid);
       }
       return nextPlatforms[targetPid];
     };
+
+    if (src.hotkeys !== undefined) {
+      nextShared.hotkeys = src.hotkeys;
+    }
+
+    for (const key of ['listTextSize', 'primaryStyle', 'secondaryStyle']) {
+      if (src[key] !== undefined) {
+        if (isolatedStyle) {
+          const prevBucket = ensureBucket();
+          nextPlatforms[targetPid] = {
+            ...prevBucket,
+            [key]: src[key],
+          };
+        } else {
+          nextShared[key] = src[key];
+        }
+      }
+    }
 
     if (typeof src.showSecondaryInList === 'boolean') {
       const prevBucket = ensureBucket();
@@ -1047,6 +1131,36 @@ export class SettingsStore {
       };
     }
 
+    if (typeof src.sentenceReflow === 'boolean') {
+      const prevBucket = ensureBucket();
+      nextPlatforms[targetPid] = {
+        ...prevBucket,
+        sentenceReflow: src.sentenceReflow,
+      };
+    }
+
+    if (typeof src.promptSentenceReflowOnChunk === 'boolean') {
+      const prevBucket = ensureBucket();
+      nextPlatforms[targetPid] = {
+        ...prevBucket,
+        promptSentenceReflowOnChunk: src.promptSentenceReflowOnChunk,
+      };
+    }
+
+    if (src.sentenceReflowHotkey && typeof src.sentenceReflowHotkey === 'object') {
+      const prevBucket = ensureBucket();
+      nextPlatforms[targetPid] = {
+        ...prevBucket,
+        sentenceReflowHotkey: sanitizeHotkeyEntry(
+          {
+            ...(prevBucket.sentenceReflowHotkey || DEFAULT_SENTENCE_REFLOW_HOTKEY),
+            ...src.sentenceReflowHotkey,
+          },
+          DEFAULT_SENTENCE_REFLOW_HOTKEY
+        ),
+      };
+    }
+
     if (src.chunkFilter && typeof src.chunkFilter === 'object') {
       const prevBucket = ensureBucket();
       nextPlatforms[targetPid] = {
@@ -1071,10 +1185,21 @@ export class SettingsStore {
         const { stylePatch, overridePatch } = splitTrackPatch(src[slot]);
         const styleKey = slot === 'primary' ? 'primaryStyle' : 'secondaryStyle';
         if (Object.keys(stylePatch).length > 0) {
-          nextShared[styleKey] = {
-            ...nextShared[styleKey],
-            ...stylePatch,
-          };
+          if (isolatedStyle) {
+            const prevBucket = ensureBucket();
+            nextPlatforms[targetPid] = {
+              ...prevBucket,
+              [styleKey]: {
+                ...prevBucket[styleKey],
+                ...stylePatch,
+              },
+            };
+          } else {
+            nextShared[styleKey] = {
+              ...nextShared[styleKey],
+              ...stylePatch,
+            };
+          }
         }
         if (Object.keys(overridePatch).length > 0) {
           const prevBucket = ensureBucket();
@@ -1111,7 +1236,7 @@ export class SettingsStore {
   async updateChunkFilter(patch, platformId = '') {
     const src = patch && typeof patch === 'object' ? patch : {};
     const targetPid = this._resolveTargetBucket(platformId);
-    const prevBucket = this._v2.platforms[targetPid] || extractPlatformOverrides(null);
+    const prevBucket = this._v2.platforms[targetPid] || extractPlatformOverrides(null, null, targetPid);
     let nextFilter;
     if (
       typeof src.preset === 'string' &&
@@ -1154,6 +1279,11 @@ export class SettingsStore {
   }
 
   async updateHotkey(action, patch) {
+    if (action === 'toggleSentenceReflow') {
+      return this.update({
+        sentenceReflowHotkey: patch && typeof patch === 'object' ? patch : {},
+      });
+    }
     if (!Object.prototype.hasOwnProperty.call(DEFAULT_HOTKEYS, action)) {
       return this._state;
     }
@@ -1175,6 +1305,9 @@ export class SettingsStore {
   }
 
   async resetHotkey(action) {
+    if (action === 'toggleSentenceReflow') {
+      return this.update({ sentenceReflowHotkey: { ...DEFAULT_SENTENCE_REFLOW_HOTKEY } });
+    }
     if (!Object.prototype.hasOwnProperty.call(DEFAULT_HOTKEYS, action)) {
       return this._state;
     }

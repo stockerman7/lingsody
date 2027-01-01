@@ -11,6 +11,7 @@ import {
   createBookmarkClipTracker,
   cueBookmarkKey,
   loadEpisodeBookmarks,
+  resolveBookmarkPanelHighlightIndex,
   resolveBookmarkSeekTarget,
   saveEpisodeBookmarks,
   shouldCancelBookmarkClipOnSeek,
@@ -248,5 +249,68 @@ test('resolveBookmarkSeekTarget replays just-finished clip on first previous/rep
   assert.equal(
     resolveBookmarkSeekTarget(clips, { time: 20.1, activeAnchor: 'b1', finishedClip: null, direction: 'previous' }).id,
     'b0'
+  );
+});
+
+test('resolveBookmarkPanelHighlightIndex holds finished bookmark clip highlight across +0.08s auto-pause tail', () => {
+  const cues = [
+    { id: 'c0', start: 10.0, end: 12.0, text: 'Starred 1' },
+    { id: 'c1', start: 12.5, end: 14.5, text: 'Starred 2' },
+    { id: 'c2', start: 14.55, end: 17.0, text: 'Unstarred next' },
+  ];
+  const finishedClip = {
+    id: 'c0',
+    start: 10.0,
+    end: 14.5,
+    startIndex: 0,
+    endIndex: 1,
+  };
+
+  // Stopped in gap (raw = -1) -> keeps last cue of finished clip (index 1) highlighted
+  assert.equal(
+    resolveBookmarkPanelHighlightIndex(cues, -1, {
+      bookmarkFilterActive: true,
+      currentTime: 14.58,
+      finishedClip,
+    }),
+    1
+  );
+
+  // Stopped slightly inside hidden unstarred next cue (raw = 2) -> keeps index 1 highlighted
+  assert.equal(
+    resolveBookmarkPanelHighlightIndex(cues, 2, {
+      bookmarkFilterActive: true,
+      currentTime: 14.58,
+      finishedClip,
+    }),
+    1
+  );
+
+  // During +0.08s audio tail right before pause triggers -> avoids 1-frame flicker
+  assert.equal(
+    resolveBookmarkPanelHighlightIndex(cues, -1, {
+      bookmarkFilterActive: true,
+      currentTime: 14.54,
+      activeClip: { ...finishedClip, stopAt: 14.58, isSubtitleReplay: false },
+    }),
+    1
+  );
+
+  // Bookmark filter OFF or playback resumed (finishedClip = null) -> returns live raw index
+  assert.equal(
+    resolveBookmarkPanelHighlightIndex(cues, -1, {
+      bookmarkFilterActive: false,
+      currentTime: 14.58,
+      finishedClip,
+    }),
+    -1
+  );
+  assert.equal(
+    resolveBookmarkPanelHighlightIndex(cues, 2, {
+      bookmarkFilterActive: true,
+      currentTime: 15.0,
+      finishedClip: null,
+    }),
+    2
   );
 });

@@ -19,6 +19,77 @@ const HOVER_ZONE_PAUSE_MS = 160;
 const HOVER_DWELL_MS = 250;
 const HOVER_SWITCH_MS = 80;
 const HOVER_LEAVE_GRACE_MS = 150;
+const MULTI_LINE_WRAP_THRESHOLD = 50;
+const MULTI_LINE_TARGET_WIDTH = 52;
+const CJK_WIDE_CHAR_RE = /[\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]/;
+
+function visualCharWidth(ch) {
+  return CJK_WIDE_CHAR_RE.test(ch) ? 1.8 : 1;
+}
+
+/**
+ * Pure display helper for multi-line mode: when a subtitle has no explicit `\n`
+ * (e.g. YouTube ASR/flat captions) and exceeds the single-line visual threshold,
+ * insert balanced `\n` breaks at word boundaries so the rendered box shrinks tightly
+ * around the wrapped lines (matching Disney+/Netflix 1:1 with zero side padding)
+ * without ever mutating `cue.id` or cached chunk keys.
+ */
+export function formatBalancedMultiLine(text, { threshold = MULTI_LINE_WRAP_THRESHOLD, targetWidth = MULTI_LINE_TARGET_WIDTH } = {}) {
+  const raw = String(text || '');
+  if (!raw || raw.includes('\n')) return raw;
+
+  const trimmed = raw.trim();
+  if (!trimmed.includes(' ')) return raw;
+
+  let totalWidth = 0;
+  const spacePositions = [];
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i];
+    if (ch === ' ') {
+      spacePositions.push({ index: i, widthBefore: totalWidth });
+    }
+    totalWidth += visualCharWidth(ch);
+  }
+
+  if (totalWidth <= threshold || spacePositions.length === 0) {
+    return raw;
+  }
+
+  const lineCount = Math.min(3, Math.max(2, Math.ceil(totalWidth / targetWidth)));
+  const chosenIndices = [];
+  let prevIdx = -1;
+
+  for (let k = 1; k < lineCount; k++) {
+    const idealWidth = (totalWidth * k) / lineCount;
+    let best = null;
+    let bestDist = Infinity;
+    for (const sp of spacePositions) {
+      if (sp.index <= prevIdx) continue;
+      const dist = Math.abs(sp.widthBefore - idealWidth);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = sp;
+      }
+    }
+    if (best) {
+      chosenIndices.push(best.index);
+      prevIdx = best.index;
+    }
+  }
+
+  if (chosenIndices.length === 0) return raw;
+
+  const parts = [];
+  let start = 0;
+  for (const idx of chosenIndices) {
+    const seg = trimmed.slice(start, idx).trim();
+    if (seg) parts.push(seg);
+    start = idx + 1;
+  }
+  const tail = trimmed.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts.length > 1 ? parts.join('\n') : raw;
+}
 
 /**
  * Pure helper: given viewport height and measured rects of the lower & upper subtitle
@@ -57,6 +128,7 @@ export class SubtitleOverlay {
   constructor({
     root,
     popup = null,
+    getOverlayBounds = null,
     onChangeVerticalPos,
     getCueChunks = null,
     onHoverPause = null,
@@ -67,6 +139,9 @@ export class SubtitleOverlay {
     onClearChunkCacheItem = null,
     onReplayCue = null,
   }) {
+    this._getOverlayBounds = typeof getOverlayBounds === 'function' ? getOverlayBounds : null;
+    this._lastBoundsKey = '';
+    this._lastBoundsSizeKey = '';
     this._onChangeVerticalPos = onChangeVerticalPos;
     this._popup = popup;
     this._getCueChunks = getCueChunks;
@@ -192,6 +267,12 @@ export class SubtitleOverlay {
     );
   }
 
+  // Always-on hover auto-pause on primary subtitle box whenever visible and not dragging
+  // (works even when AI Chunk is OFF; chunk tooltips/Opt+Hover remain gated by _isChunkInteractive()).
+  _isHoverPauseInteractive() {
+    return this._isReplayClickable();
+  }
+
   _syncRhythmHoverPauseClass() {
     const layer = this._layers?.primary;
     if (!layer) return;
@@ -268,9 +349,10 @@ export class SubtitleOverlay {
     let grabOffsetPx = 0;
 
     const updateFromClientY = (clientY) => {
-      const h = window.innerHeight || document.documentElement.clientHeight || 1;
+      const bounds = this._getContainerBounds();
+      const h = Math.max(1, bounds.height);
       const targetBottomY = clientY + grabOffsetPx;
-      const pct = Math.round(((h - targetBottomY) / h) * 100);
+      const pct = Math.round(((bounds.bottom - targetBottomY) / h) * 100);
       const clamped = Math.min(90, Math.max(0, pct));
       el.style.bottom = `${clamped}%`;
       badge.textContent = t('overlayDragBadgeLive', [label, String(clamped)], '$1 position · $2%');
@@ -341,13 +423,13 @@ export class SubtitleOverlay {
       });
     }
 
-    // Extended hover cushion auto-pause when entering primary subtitle zone
+    // Hover auto-pause when entering primary subtitle zone (active even when AI Chunk is OFF)
     pLayer.el.addEventListener('pointerenter', (e) => {
       if (Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
         this._lastPointerClientX = e.clientX;
         this._lastPointerClientY = e.clientY;
       }
-      if (!this._isChunkInteractive()) return;
+      if (!this._isHoverPauseInteractive()) return;
       this._pointerInZone = true;
       this._syncRhythmHoverPauseClass();
       this._cancelDismissTimer();
@@ -360,6 +442,14 @@ export class SubtitleOverlay {
       if (Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
         this._lastPointerClientX = e.clientX;
         this._lastPointerClientY = e.clientY;
+      }
+      if (!this._pointerInZone && this._isHoverPauseInteractive()) {
+        this._pointerInZone = true;
+        this._syncRhythmHoverPauseClass();
+        this._cancelDismissTimer();
+        if (!this._suppressHoverDuringReplay) {
+          this._scheduleHoverZonePause();
+        }
       }
     });
 
@@ -628,7 +718,7 @@ export class SubtitleOverlay {
     if (this._hoverZonePaused || this._hoverPauseTimer || this._suppressHoverDuringReplay) return;
     this._hoverPauseTimer = setTimeout(() => {
       this._hoverPauseTimer = null;
-      if (!this._pointerInZone || !this._isChunkInteractive() || this._suppressHoverDuringReplay) return;
+      if (!this._pointerInZone || !this._isHoverPauseInteractive() || this._suppressHoverDuringReplay) return;
       this._ensureHoverSessionPaused();
     }, HOVER_ZONE_PAUSE_MS);
   }
@@ -1193,6 +1283,67 @@ export class SubtitleOverlay {
     this._updateActiveBeatAtTime(this._lastPlaybackTime);
   }
 
+  _getContainerBounds() {
+    if (this._getOverlayBounds) {
+      const b = this._getOverlayBounds();
+      if (b && Number.isFinite(b.width) && b.width > 0 && Number.isFinite(b.height) && b.height > 0) {
+        return {
+          left: b.left,
+          top: b.top,
+          width: b.width,
+          height: b.height,
+          bottom: Number.isFinite(b.bottom) ? b.bottom : b.top + b.height,
+          offscreen: Boolean(b.offscreen),
+        };
+      }
+    }
+    const w = window.innerWidth || document.documentElement.clientWidth || 1;
+    const h = window.innerHeight || document.documentElement.clientHeight || 1;
+    return { left: 0, top: 0, width: w, height: h, bottom: h, offscreen: false };
+  }
+
+  needsBoundsSync() {
+    return Boolean(this._getOverlayBounds && (!this._lastBoundsKey || this._lastBoundsKey === 'hidden'));
+  }
+
+  syncContainerBounds() {
+    if (!this._getOverlayBounds || !this._container) return;
+    const b = this._getOverlayBounds();
+    if (!b || b.offscreen) {
+      if (this._lastBoundsKey !== 'hidden') {
+        this._lastBoundsKey = 'hidden';
+        this._container.style.visibility = 'hidden';
+      }
+      return;
+    }
+
+    const left = Math.round(b.left);
+    const top = Math.round(b.top);
+    const width = Math.round(b.width);
+    const height = Math.round(b.height);
+    const posKey = `${left}:${top}:${width}:${height}`;
+    const sizeKey = `${width}:${height}`;
+
+    if (posKey !== this._lastBoundsKey) {
+      this._lastBoundsKey = posKey;
+      this._container.style.visibility = '';
+      this._container.style.inset = 'auto';
+      this._container.style.left = `${left}px`;
+      this._container.style.top = `${top}px`;
+      this._container.style.width = `${width}px`;
+      this._container.style.height = `${height}px`;
+    }
+
+    if (sizeKey !== this._lastBoundsSizeKey) {
+      this._lastBoundsSizeKey = sizeKey;
+      if (this._settings) {
+        this._renderSlot('primary');
+        this._renderSlot('secondary');
+        this._resolveVerticalOverlap();
+      }
+    }
+  }
+
   _resolveVerticalOverlap() {
     if (!this._settings || this._isDragging) return;
 
@@ -1218,7 +1369,8 @@ export class SubtitleOverlay {
 
     lower.el.style.bottom = `${lowerCfg.verticalPos}%`;
 
-    const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+    const bounds = this._getContainerBounds();
+    const vh = bounds.height;
     const lowerRect = lower.el.getBoundingClientRect();
     const upperRect = upper.el.getBoundingClientRect();
     if (vh <= 0 || lowerRect.height <= 0 || upperRect.height <= 0) {
@@ -1229,7 +1381,7 @@ export class SubtitleOverlay {
     const baselineUpperBottom = vh * (1 - Number(upperCfg.verticalPos) / 100);
     const adjustedBottomPx = computeNonOverlappingUpperBottomPx({
       viewportHeight: vh,
-      lowerTop: lowerRect.top,
+      lowerTop: lowerRect.top - bounds.top,
       upperBottom: baselineUpperBottom,
       upperHeight: upperRect.height,
     });
@@ -1323,7 +1475,9 @@ export class SubtitleOverlay {
     layer.el.classList.remove('is-hidden');
 
     const formatted =
-      cfg.lineWrap === 'single' ? displayText.replace(/\n+/g, ' ') : displayText;
+      cfg.lineWrap === 'single'
+        ? displayText.replace(/\n+/g, ' ')
+        : formatBalancedMultiLine(displayText);
 
     const enableChunkMarkup =
       slot === 'primary' &&
@@ -1453,7 +1607,8 @@ export class SubtitleOverlay {
     layer.textEl.classList.toggle('is-single', cfg.lineWrap === 'single');
     layer.textEl.classList.toggle('is-multi', cfg.lineWrap !== 'single');
 
-    const basePx = Math.max(18, Math.min(34, Math.round(window.innerWidth * 0.022)));
+    const refWidth = this._getContainerBounds().width || window.innerWidth;
+    const basePx = Math.max(16, Math.min(34, Math.round(refWidth * 0.022)));
     const fontPx = Math.round(basePx * cfg.scale * 10) / 10;
     const weight = WEIGHT_MAP[cfg.weightLevel] || 500;
     const shadow = SHADOW_MAP[cfg.shadowLevel] ?? SHADOW_MAP[2];
@@ -1464,7 +1619,8 @@ export class SubtitleOverlay {
     layer.textEl.style.fontWeight = String(weight);
     layer.textEl.style.textShadow = shadow;
     layer.textEl.style.backgroundColor = alpha > 0 ? `rgba(10, 12, 14, ${alpha})` : 'transparent';
-    layer.textEl.style.padding = alpha > 0 ? '4px 12px' : '0 4px';
+    layer.textEl.style.padding = alpha > 0 ? '4px 12px 7px' : '2px 4px 8px';
+    layer.textEl.style.maxWidth = '';
   }
 
   destroy() {

@@ -367,3 +367,78 @@ export function resolveBookmarkSeekTarget(
 
   return targetCue(clips, time, activeAnchor, direction);
 }
+
+/**
+ * Keep the Side Panel active highlight pinned on the just-finished (or tail-completing)
+ * bookmarked clip's last cue when Bookmark Filter is ON, so stopping at `end + 0.08s`
+ * (a gap or a hidden non-bookmarked cue) never drops the highlight box.
+ */
+export function resolveBookmarkPanelHighlightIndex(
+  primaryCues,
+  rawPrimaryIndex,
+  {
+    bookmarkFilterActive = false,
+    adShowing = false,
+    currentTime = 0,
+    activeClip = null,
+    finishedClip = null,
+  } = {}
+) {
+  if (adShowing) return -1;
+  if (!bookmarkFilterActive || !Array.isArray(primaryCues) || primaryCues.length === 0) {
+    return rawPrimaryIndex;
+  }
+
+  const resolveBounds = (clip) => {
+    if (!clip || typeof clip !== 'object') return null;
+    let endIdx =
+      Number.isInteger(clip.endIndex) && clip.endIndex >= 0 && clip.endIndex < primaryCues.length
+        ? clip.endIndex
+        : -1;
+    let startIdx =
+      Number.isInteger(clip.startIndex) &&
+      clip.startIndex >= 0 &&
+      clip.startIndex < primaryCues.length
+        ? clip.startIndex
+        : endIdx;
+
+    if (endIdx < 0) {
+      const targetId = clip.id || clip.clipId || clip.cueId || null;
+      if (targetId) {
+        const found = primaryCues.findIndex((c) => c && c.id === targetId);
+        if (found >= 0) {
+          startIdx = found;
+          endIdx = found;
+        }
+      }
+    }
+    if (endIdx < 0) return null;
+    return { startIdx: Math.min(startIdx, endIdx), endIdx };
+  };
+
+  // 1) After clip auto-paused: keep highlighting the finished clip's last cue until resumed/seeked
+  if (finishedClip) {
+    const bounds = resolveBounds(finishedClip);
+    if (bounds) {
+      if (rawPrimaryIndex >= bounds.startIdx && rawPrimaryIndex <= bounds.endIdx) {
+        return rawPrimaryIndex;
+      }
+      return bounds.endIdx;
+    }
+  }
+
+  // 2) During the +0.08s audio tail right after `end` before auto-pause triggers: prevent 1-frame blink
+  if (activeClip && !activeClip.isSubtitleReplay) {
+    const bounds = resolveBounds(activeClip);
+    if (
+      bounds &&
+      Number.isFinite(currentTime) &&
+      currentTime >= activeClip.end - 0.005 &&
+      (rawPrimaryIndex < bounds.startIdx || rawPrimaryIndex > bounds.endIdx)
+    ) {
+      return bounds.endIdx;
+    }
+  }
+
+  return rawPrimaryIndex;
+}

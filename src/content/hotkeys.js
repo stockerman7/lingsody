@@ -46,8 +46,9 @@ export class HotkeyManager {
    * @param {(action: string) => void} options.onAction Callback invoked with matched action name
    * @param {() => number} [options.now] Optional clock injection for deterministic unit tests
    */
-  constructor({ getHotkeys, isActive, onAction, now }) {
+  constructor({ getHotkeys, getExtraHotkeys = null, isActive, onAction, now }) {
     this._getHotkeys = getHotkeys;
+    this._getExtraHotkeys = typeof getExtraHotkeys === 'function' ? getExtraHotkeys : null;
     this._isActive = isActive;
     this._onAction = onAction;
     this._now = typeof now === 'function' ? now : () => Date.now();
@@ -99,6 +100,17 @@ export class HotkeyManager {
         break;
       }
     }
+    if (!matchedAction && this._getExtraHotkeys) {
+      const extra = this._getExtraHotkeys();
+      if (extra && typeof extra === 'object') {
+        for (const [action, entry] of Object.entries(extra)) {
+          if (entry && entry.enabled && entry.code === code) {
+            matchedAction = action;
+            break;
+          }
+        }
+      }
+    }
 
     // ONLY intercept when matching one of the active user-assigned hotkeys.
     // Never touch Space, ArrowLeft, ArrowRight, F, M, or other native player shortcuts.
@@ -109,7 +121,7 @@ export class HotkeyManager {
 
     const nowMs = this._now();
     if (event.repeat) {
-      if (NON_REPEATABLE_ACTIONS.has(matchedAction)) {
+      if (NON_REPEATABLE_ACTIONS.has(matchedAction) || matchedAction === 'toggleSentenceReflow') {
         return;
       }
       if (this._lastActionCode === code && nowMs - this._lastActionAt < REPEAT_THROTTLE_MS) {

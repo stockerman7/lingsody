@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — Lingsody
 
-> Last Updated: 2026-12-31 (`v1.5.2`, Unified Disney+ & Netflix Release)
+> Last Updated: 2027-01-01 (`v1.6.0` Release, Unified Disney+ & Netflix + Opt-In YouTube)
 
 ## Store Listing
 
@@ -14,60 +14,64 @@
   `언어의 본질은 소리와 리듬입니다. AI 청크와 운율(Prosody) 시각화로 영상 속 살아있는 영어를 익히세요.`
 
 **Detailed Description (English — `en` Locale)** [REQUIRED]
-Turn Disney+ and Netflix into a language-learning and shadowing player with dual subtitles, English AI Chunk hover lookup, spoken rhythm visualization, a synced Side Panel transcript, bookmarks, and optional AI auto-sync.
+Turn Disney+, Netflix, and YouTube (opt-in) into a language-learning and shadowing player with dual subtitles, English AI Chunk hover lookup, spoken rhythm visualization, a synced Side Panel transcript, bookmarks, unlimited local IndexedDB chunk storage, JSON backup/restore, and optional AI auto-sync.
 
 What's New:
-- v1.5.2: Isolated AI Chunk pre-analysis (`Auto-analyze new chunks`), rewatch cache prompt (`Ask before reusing cached chunks`), and Side Panel secondary subtitle toggle (`Show secondary in transcript`) independently per platform (Disney+ vs. Netflix) with lossless legacy fallback.
-- v1.5.1: Added 3-stage Custom Model ID validation in `[API]` — blocks invalid slug/URL formats, shows non-blocking yellow role warnings (`is-warn`) when STT vs. text models appear mismatched (including honest warnings on OpenAI/Groq Sync connection tests), clarifies STT vs. text custom model descriptions, and appends model compatibility hints to 400/404 API errors.
-- v1.5.0: Multi-provider AI support — AI Sync adds OpenAI Whisper and Groq Whisper Turbo alongside Google Gemini (default free tier), while AI Chunk adds OpenAI, Anthropic Claude, and OpenRouter with per-provider key retention, custom model IDs, and on-demand optional host permissions; Rhythm now activates only when both spoken audio and primary subtitles are English; hardened legacy Disney+ Gemini key migration.
+- v1.6.0: Added opt-in YouTube support (`/watch` & `/live`, excluding `/shorts/`, zero re-consent via optional host permission & dynamic scripting) with 3-button native control-bar integration (`Settings`, `AI Chunk`, `Sentence Reflow`), Coral Red theme, per-tab AI Sync & AI Chunk OFF-by-default isolation, isolated YouTube display styles & `Aa` list size, automatic duplicate-secondary suppression, and YouTube Auto-Caption `Sentence Reflow` (`Style > Primary` header, control bar, or `S` hotkey, midpoint balanced clause splitting, fresh-chunk prompt, separate `en-asr`/`en-asr-sent` caches); migrated AI Chunk cache to unlimited extension-origin IndexedDB; added Allow-List JSON Backup & non-destructive Restore (`API > Backup`, strictly excluding API keys); enabled subtitle hover auto-pause even with Chunk OFF, pinned Bookmark Filter highlight after auto-pause, and fixed toolbar OFF grayscale icons.
+- v1.5.2: Isolated AI Chunk pre-analysis (`Auto-analyze new chunks`), rewatch cache prompt (`Ask before reusing cached chunks`), and Side Panel secondary subtitle toggle (`Show secondary in transcript`) independently per platform with lossless legacy fallback.
+- v1.5.1: Added 3-stage Custom Model ID validation in `[API]` with non-blocking role mismatch warnings and 400/404 compatibility hints.
 
 Key Features:
-- Dual Subtitles (Disney+ & Netflix): Combine any two subtitle languages with customizable size, color, weight, shadow, background, and drag-to-position. Per-platform ON/OFF and learning settings stay isolated across tabs.
+- Dual Subtitles (Disney+, Netflix & Opt-In YouTube): Combine any two subtitle languages with customizable size, color, weight, shadow, background, balanced multi-line wrapping, and drag-to-position. Per-platform ON/OFF and learning settings stay isolated across tabs, and YouTube keeps its own subtitle styles and `Aa` transcript size separate from Disney+/Netflix.
+- YouTube Auto-Caption Sentence Reflow (`S`, Default OFF): Optional word-timestamp sentence regrouping for YouTube `[Auto]` captions (handling abbreviations, `>>` speaker changes, and silence pauses) with instant zero-network toggling and isolated chunk cache keys.
+- Unlimited Local IndexedDB Cache & JSON Backup (`API > Backup`): Store unlimited AI Chunk study history locally with zero 10MB cap, and export/merge settings, provider/model names, bookmarks, AI sync offsets, and chunk caches safely without ever exporting API keys.
 - AI Chunk Hover Dictionary & 1× Line Replay: Highlights key phrasal verbs, idioms, and spoken expressions (with local cache and offline fallback). Hover to auto-pause and view concise English meanings + Google search, or click a line to replay once. Supports Google Gemini (default free tier), OpenAI, Anthropic Claude, and OpenRouter. *(English primary subtitles; secondary supports all languages.)*
 - English Prosody Rhythm (`N`): Highlights stressed spoken words with smooth, zero-reflow micro-pulses synced to playback speed when both spoken audio and primary subtitles are English.
 - Side Panel Transcript & Bookmarks: Synced cue list with `Aa` sizing, search (`Cmd/Ctrl+F`), click-to-seek, and starred clip shadowing (`B` / `V`).
 - Custom Hotkeys & Optional AI Auto-Sync: IME-independent shortcuts (`Hotkeys` tab, global `Alt+Shift+L` / `Alt+Shift+S`), manual sync (`0.10s`/`0.01s`), and optional `0.01s` AI Auto-Sync via Google Gemini, OpenAI Whisper, or Groq Whisper Turbo.
 
 How to Use:
-1. Play any video on Disney+ or Netflix.
-2. Open the Side Panel (`Alt+Shift+S` or top-right button) and toggle AI Chunk Mode (`C`).
-3. Choose subtitle languages in `Style`, customize keys in `Hotkeys`, and optionally connect your preferred AI provider key in `API`.
+1. Play any video on Disney+ or Netflix—or click the Lingsody icon on YouTube to enable optional YouTube access once.
+2. Open the Side Panel (`Alt+Shift+S` or player button) and toggle AI Chunk Mode (`C`).
+3. Choose subtitle languages in `Style`, customize keys in `Hotkeys`, and optionally connect your AI provider or back up data in `API`.
 
 Guide & Privacy:
 - User Guide: https://stockerman7.github.io/lingsody/
-- All settings, bookmarks, caches, and optional API keys stay locally on your device—no developer servers or tracking. Independent, unofficial tool not affiliated with Disney+ or Netflix.
+- All settings, bookmarks, IndexedDB caches, and optional API keys stay locally on your device—no developer servers or tracking. Independent, unofficial tool not affiliated with Disney+, Netflix, or YouTube.
 
 ---
 
 **상세 설명 (한국어 — `ko` 로캘)**
-Disney+와 Netflix를 이중 자막, AI 영어 청크 호버 사전, 영어 리듬 시각화, 실시간 사이드 패널 대본, 북마크 쉐도잉, 선택형 AI 자동 싱크를 갖춘 언어 학습 플레이어로 바꿔 주는 확장 프로그램입니다.
+Disney+ · Netflix · YouTube(선택 활성화)를 이중 자막, AI 영어 청크 호버 사전, 영어 리듬 시각화, 실시간 사이드 패널 대본, 북마크 쉐도잉, 무제한 로컬 IndexedDB 캐시, JSON 백업·복원, 선택형 AI 자동 싱크를 갖춘 언어 학습 플레이어로 바꿔 주는 확장 프로그램입니다.
 
 최근 업데이트:
-- v1.5.2: `새 구간 청크 자동 분석`, `재시청 시 저장된 청크 사용 여부 묻기`, `대본 리스트 보조 자막 표시` 3가지 옵션을 Disney+와 Netflix별로 완전 독립 분리(기존 설정 자동 승계).
-- v1.5.1: `[API]` 탭 직접 입력(Custom Model ID) 3단계 호환성 판별 추가 — 형식 오류·URL 입력 즉시 차단, AI 싱크(STT)/AI 청크(텍스트) 역할 불일치 시 저장 허용 + 노란색(`is-warn`) 경고 안내(연결 테스트 포함), 기능별 입력 안내 문구 구분 및 400/404 오류 1줄 호환성 힌트 보강.
-- v1.5.0: 멀티 AI 제공자 지원 — AI 싱크에 OpenAI Whisper·Groq Whisper Turbo 추가, AI 청크에 OpenAI·Anthropic Claude·OpenRouter 추가(기본 Google Gemini 무료 티어, 제공자별 키 독립 보관·직접 모델 ID 입력·선택형 호스트 권한 지원), 영어 음성+영어 주 자막 일치 시에만 리듬 작동하도록 개선 및 레거시 Disney+ 키 이관 안정성 보강.
+- v1.6.0: YouTube 선택형 지원 추가(일반/라이브 영상, Shorts 제외, 선택적 호스트 권한으로 기존 사용자 자동 비활성화 없음) — 하단 컨트롤 바 3버튼(`설정`·`AI 청크`·`문장 정리`) 네이티브 통합, 코럴 레드 테마, 새 YouTube 탭마다 AI 싱크·AI 청크 기본 OFF 탭별 격리, YouTube 전용 자막 스타일·`Aa` 글자 크기 분리, 단일 자막 시 보조 자막 자동 비활성화, 자동 자막 `문장 정리`(`주 자막` 헤더·컨트롤 바·단축키 `S`, 중앙 쉼표/접속사 균형 분할, 새 청크 ON 시 포함 안내 모달, `en-asr`/`en-asr-sent` 캐시 분리); AI 청크 캐시를 10MB 제한 없는 로컬 IndexedDB로 확장; API 키 제외 JSON 백업·비파괴 복원(`[API] > [백업]`) 추가; 청크 OFF에서도 자막 호버 일시정지 지원, 북마크 필터 반복 정지 후 하이라이트 유지 및 툴바 OFF 회색 아이콘 수정.
+- v1.5.2: `새 구간 청크 자동 분석`, `재시청 시 저장된 청크 사용 여부 묻기`, `대본 리스트 보조 자막 표시` 3가지 옵션을 플랫폼별로 완전 독립 분리.
+- v1.5.1: `[API]` 탭 직접 입력(Custom Model ID) 3단계 호환성 판별 및 역할 불일치 경고 보강.
 
 주요 기능:
-- Disney+ & Netflix 통합 이중 자막: 원하는 두 언어 자막을 동시 표시하고 스타일·위치를 자유롭게 조절합니다. 플랫폼별 ON/OFF와 학습 설정은 서로 간섭 없이 독립 유지됩니다.
+- Disney+ · Netflix · YouTube(선택 활성) 통합 이중 자막: 원하는 두 언어 자막을 동시 표시하고 스타일·균형 줄바꿈·위치를 자유롭게 조절합니다. 플랫폼별 ON/OFF와 학습 설정이 독립 유지되며, YouTube는 자막 스타일과 `Aa` 대본 크기도 별도 저장됩니다.
+- YouTube 자동 자막 문장 정리 (`S`, 기본 OFF): 단어 타임스탬프 기반으로 끊긴 자동 자막을 자연스러운 문장 단위로 정리하며, 네트워크 재요청 없이 즉시 전환하고 청크 캐시를 분리 보관합니다.
+- 무제한 로컬 IndexedDB 캐시 & JSON 백업(`[API] > [백업]`): 10MB 제한 없이 학습한 청크 캐시를 기기에 보관하며, API 키를 제외한 모든 설정·모델명·북마크·싱크·청크 캐시를 안전하게 내보내고 비파괴 병합 복원합니다.
 - AI 청크 호버 사전 & 클릭 1회 재생: 핵심 구동사·관용구·구어 표현에 밑줄을 표시하며(로컬 캐시·오프라인 사전 내장), 호버 시 자동 일시정지 후 영문 뜻과 Google 검색을 제공합니다. Google Gemini(기본 무료 티어), OpenAI, Anthropic Claude, OpenRouter를 지원하며 주 자막 클릭 시 해당 대사만 1회 재생합니다. *(영어 주 자막 전용, 보조 자막 전 언어 지원)*
 - 영어 리듬(Prosody) 시각화 (`N`): 영어 음성과 영어 주 자막이 함께 재생될 때 발화 강세 단어를 재생 속도에 맞춰 흔들림 없이 강조합니다.
 - 사이드 패널 대본 & 북마크: 글자 크기(`Aa`), 검색(`Cmd/Ctrl+F`), 클릭 이동, 별표 북마크(`B`) 및 연속 구간 쉐도잉(`V`)을 지원합니다.
 - 한/영 무관 단축키 & 선택형 AI 자동 싱크: `[단축키]` 커스터마이징(전역 `Alt+Shift+L` / `Alt+Shift+S`), 수동 싱크(`0.10s`/`0.01s`), Google Gemini·OpenAI Whisper·Groq Whisper 기반 AI 자동 싱크를 지원합니다.
 
 사용 방법:
-1. Disney+ 또는 Netflix에서 영상을 재생합니다.
-2. 우측 상단 버튼(또는 `Alt+Shift+S`)으로 사이드 패널을 열고 `C`로 AI 청크 모드를 전환합니다.
-3. `[스타일]`에서 자막을 설정하고, 필요 시 `[API]`에 원하는 AI 제공자 키를 연결합니다.
+1. Disney+ 또는 Netflix에서 영상을 재생하거나, YouTube에서 Lingsody 아이콘을 눌러 1회 권한을 활성화합니다.
+2. 플레이어 버튼(또는 `Alt+Shift+S`)으로 사이드 패널을 열고 `C`로 AI 청크 모드를 전환합니다.
+3. `[스타일]`에서 자막을 설정하고, 필요 시 `[API]`에서 AI 제공자 키 연결 또는 데이터 백업을 이용합니다.
 
 사용법 및 개인정보 안내:
 - 상세 가이드: https://stockerman7.github.io/lingsody/ko/
-- 모든 설정·북마크·캐시·API 키는 기기 내부에만 저장되며 개발자 서버나 추적을 사용하지 않습니다. Disney+ 및 Netflix와 제휴 관계가 없는 독립 비공식 도구입니다.
+- 모든 설정·북마크·IndexedDB 캐시·API 키는 기기 내부에만 저장되며 개발자 서버나 추적을 사용하지 않습니다. Disney+, Netflix, YouTube와 제휴 관계가 없는 독립 비공식 도구입니다.
 
 **Category** [REQUIRED]
 Education (`교육`) — fallback: Productivity (`생산성`)
 
 **Single Purpose** [REQUIRED]
-Provides dual custom subtitles, interactive English AI Chunk hover lookup and one-shot line replay, English prosody rhythm visualization, a synced Side Panel transcript with bookmarks, and optional audio-based subtitle sync for language learning on Disney+ and Netflix.
+Provides dual custom subtitles, interactive English AI Chunk hover lookup and one-shot line replay, English prosody rhythm visualization, a synced Side Panel transcript with bookmarks and local backup, and optional audio-based subtitle sync for language learning on Disney+, Netflix, and opt-in YouTube.
 
 **Primary Language** [REQUIRED]
 Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided above
@@ -79,7 +83,7 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 | Asset | Dimensions | Status | Filename |
 |-------|-----------|--------|----------|
 | Store Icon [REQUIRED] | 128×128 PNG | ✅ Ready | `icons/icon-128.png` |
-| Bilingual Visual Guide (EN/KO) | 2400×1640 / 3200×1960 (2× Retina) | ✅ Ready | `docs/assets/{en,ko}/guide-01..07.png`, `shortcut-keyboard-map.png` |
+| Bilingual Visual Guide (EN/KO) | 2400×1640 / 3200×1960 (2× Retina) | ✅ Ready | `docs/assets/{en,ko}/guide-01..08.png`, `shortcut-keyboard-map.png` |
 | CWS Store Screenshots [REQUIRED] | 1280×800 24-bit RGB PNG (no alpha) × 5 | ✅ Ready | `store-assets/cws-01-dual-subtitles.png` .. `cws-05-ai-sync-hotkeys.png` |
 | Small Promo Tile [RECOMMENDED] | 440×280 24-bit RGB PNG (no alpha) | ✅ Ready | `store-assets/cws-small-promo-440x280.png` |
 
@@ -87,33 +91,35 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 
 ## Permissions Justification
 
-> **Status Guide (`v1.5.2`)**: Unified Lingsody Chrome Web Store submission covering Disney+ and Netflix. No new permissions or host permissions added in `v1.5.2` (identical to `v1.5.0`).
+> **Status Guide (`v1.6.0`)**: Unified Lingsody Chrome Web Store submission covering Disney+, Netflix, and opt-in YouTube (`optional_host_permissions` + `scripting`). Static `host_permissions` are unchanged from `v1.5.2` (zero re-consent disable risk for existing users).
 
 | Permission                                    | Type                      | Status             | Justification (Copy directly into CWS Privacy tab)                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | :-------------------------------------------- | :------------------------ | :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `storage`                                     | permissions               | Initial (`v1.3.7`) | Stores user subtitle styling preferences, per-platform language/learning settings (`lp_settings_v2`), custom keyboard shortcuts, per-episode subtitle bookmarks (`lp_bookmarks_v2`), cached AI sync offsets (`lp_ai_sync_cache_v2`), per-episode compact cached chunk analysis (`lp_chunk_cache_v2`, fair-share LRU up to 200 episodes / 7.5MB max), optional user-supplied AI API keys locally in `chrome.storage.local`, and a session-only search tab ID in `chrome.storage.session`. |
-| `sidePanel`                                   | permissions               | Initial (`v1.3.7`) | Displays the interactive subtitle transcript, bookmark filter, style & rhythm controls, hotkey editor, and AI Sync / AI Chunk API settings in Chrome's Side Panel scoped exclusively to Disney+ and Netflix tabs.                                                                                                                                                                                                                                                                            |
-| `tabs`                                        | permissions               | Initial (`v1.3.7`) | Detects when the active tab is on `disneyplus.com` or `netflix.com` to automatically enable/disable the tab-scoped Side Panel and toolbar icon state, routes messages between the Side Panel and the active playback tab, and opens or reuses a Google Search tab directly beside the active tab when the user clicks a lookup button or context menu item.                                                                                                                                  |
-| `tabCapture`                                  | permissions               | Initial (`v1.3.7`) | Only when the user explicitly enables and triggers the optional AI Auto-Sync feature, captures an 8.5-second audio sample from the active Disney+ or Netflix tab to align subtitle timestamps to spoken dialogue. Audio is never saved and capture stops immediately after analysis.                                                                                                                                                                                                         |
+| `storage`                                     | permissions               | Initial (`v1.3.7`) | Stores user subtitle styling preferences, per-platform language/learning settings (`lp_settings_v2`), custom keyboard shortcuts, per-episode subtitle bookmarks (`lp_bookmarks_v2`), cached AI sync offsets (`lp_ai_sync_cache_v2`), optional user-supplied AI API keys locally in `chrome.storage.local` (chunk analysis caches are stored locally in extension-origin IndexedDB with no 10MB cap), and a session-only search tab ID in `chrome.storage.session`. |
+| `sidePanel`                                   | permissions               | Initial (`v1.3.7`) | Displays the interactive subtitle transcript, bookmark filter, style & rhythm controls, hotkey editor, AI Sync / AI Chunk settings, and Backup/Platform controls in Chrome's Side Panel scoped exclusively to Disney+, Netflix, and YouTube tabs.                                                                                                                                                                                                                                              |
+| `tabs`                                        | permissions               | Initial (`v1.3.7`) | Detects when the active tab is on `disneyplus.com`, `netflix.com`, or `youtube.com` to automatically enable/disable the tab-scoped Side Panel and toolbar icon state, routes messages between the Side Panel and the active playback tab, and opens or reuses a Google Search tab directly beside the active tab when the user clicks a lookup button or context menu item.                                                                                                                   |
+| `tabCapture`                                  | permissions               | Initial (`v1.3.7`) | Only when the user explicitly enables and triggers the optional AI Auto-Sync feature, captures an 8.5-second audio sample from the active playback tab to align subtitle timestamps to spoken dialogue. Audio is never saved and capture stops immediately after analysis.                                                                                                                                                                                                                    |
 | `offscreen`                                   | permissions               | Initial (`v1.3.7`) | Hosts a temporary offscreen audio processing context required in Manifest V3 to read the 8.5-second `tabCapture` audio stream when the user runs optional AI Auto-Sync. Closed automatically as soon as capture finishes.                                                                                                                                                                                                                                                                    |
-| `contextMenus`                                | permissions               | Initial (`v1.3.7`) | Adds a single localized right-click context menu item ("Search Google Images for '%s'" / "Google 이미지에서 '%s' 검색") scoped strictly to Disney+ / Netflix pages and the extension's Side Panel so learners can visually look up selected subtitle words.                                                                                                                                                                                                                                         |
+| `contextMenus`                                | permissions               | Initial (`v1.3.7`) | Adds a single localized right-click context menu item ("Search Google Images for '%s'" / "Google 이미지에서 '%s' 검색") scoped strictly to supported playback pages and the extension's Side Panel so learners can visually look up selected subtitle words.                                                                                                                                                                                                                                   |
+| `scripting`                                   | permissions               | Added (`v1.6.0`)   | Dynamically registers and injects Lingsody's YouTube bridge and subtitle overlay scripts (`youtube-bridge.js`, `loader.js`) ONLY after the user explicitly grants optional host permission for `https://www.youtube.com/*`, and unregisters them immediately when the user disables YouTube. Never executes on any other site.                                                                                                                                                                |
 | `https://*.disneyplus.com/*`                  | host_permissions          | Initial (`v1.3.8`) | Covered in the single combined **Host permission justification** block below (CWS provides one 1,000-char field for all host permissions).                                                                                                                                                                                                                                                                                                                                                   |
 | `https://www.netflix.com/*`                   | host_permissions          | Initial (`v1.3.8`) | Covered in the single combined **Host permission justification** block below.                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `https://*.nflxvideo.net/*`                   | host_permissions          | Initial (`v1.3.8`) | Covered in the single combined **Host permission justification** block below.                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `https://generativelanguage.googleapis.com/*` | host_permissions          | Initial (`v1.3.8`) | Covered in the single combined **Host permission justification** block below.                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `https://www.youtube.com/*`                   | optional_host_permissions | Added (`v1.6.0`)   | Covered in the single combined **Host permission justification** block below (requested at runtime only when user opts in to YouTube support).                                                                                                                                                                                                                                                                                                                                               |
 | `https://api.openai.com/*`                    | optional_host_permissions | Added (`v1.5.0`)   | Covered in the single combined **Host permission justification** block below (requested at runtime only when user selects OpenAI).                                                                                                                                                                                                                                                                                                                                                           |
 | `https://api.anthropic.com/*`                 | optional_host_permissions | Added (`v1.5.0`)   | Covered in the single combined **Host permission justification** block below (requested at runtime only when user selects Anthropic Claude).                                                                                                                                                                                                                                                                                                                                                 |
 | `https://openrouter.ai/*`                     | optional_host_permissions | Added (`v1.5.0`)   | Covered in the single combined **Host permission justification** block below (requested at runtime only when user selects OpenRouter).                                                                                                                                                                                                                                                                                                                                                       |
 | `https://api.groq.com/*`                      | optional_host_permissions | Added (`v1.5.0`)   | Covered in the single combined **Host permission justification** block below (requested at runtime only when user selects Groq).                                                                                                                                                                                                                                                                                                                                                             |
 
-### Combined `Host permission justification` (Copy directly into CWS — 910 / 1,000 chars)
+### Combined `Host permission justification` (Copy directly into CWS — 808 / 1,000 chars)
 
 ```text
-- https://*.disneyplus.com/* and https://www.netflix.com/*: Inject the custom dual-subtitle overlay, interactive AI Chunk hover popup, and prosody rhythm visualizer, read subtitle/audio track metadata for the Side Panel transcript, and connect subtitle-level playback/seek controls on playback pages.
+- https://*.disneyplus.com/*, https://www.netflix.com/*, and optional https://www.youtube.com/* (only when user opts in): Render dual custom subtitles, AI Chunk hover lookup, and English rhythm visualization, read subtitle/audio metadata for the Side Panel transcript, and connect subtitle-level seek/replay controls.
 
-- https://*.nflxvideo.net/*: Fetch Netflix's official IMSC/TTML/WebVTT subtitle files directly from Netflix's timedtext CDN authorized by the user's active playback session to render dual subtitles and the Side Panel transcript locally.
+- https://*.nflxvideo.net/*: Fetch Netflix's official IMSC/TTML/VTT subtitle streams directly from Netflix's timedtext CDN authorized by the user's active playback session.
 
-- https://generativelanguage.googleapis.com/* (plus optional_host_permissions https://api.openai.com/*, https://api.anthropic.com/*, https://openrouter.ai/*, https://api.groq.com/*): Only when the user enables optional AI Auto-Sync or AI Chunk Mode with their own API key, send temporary 8.5s tab audio or subtitle lines directly to their selected AI provider's official API.
+- https://generativelanguage.googleapis.com/* (and optional api.openai.com, api.anthropic.com, openrouter.ai, api.groq.com): Only when the user enables optional AI Auto-Sync or AI Chunk Mode with their own API key, send temporary 8.5s tab audio or subtitle lines directly to their chosen AI provider's official API.
 ```
 
 ---
@@ -159,7 +165,8 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 
 | Version | Date | Changes | Status |
 | :--- | :--- | :--- | :--- |
-| 1.5.2 | 2026-12-31 | Moved `autoPreprocess` (Auto-analyze new chunks), `promptOnCachedEpisode` (Ask before reusing cached chunks), and `showSecondaryInList` (Show secondary subtitles in transcript) from `lp_settings_v2.shared` into per-platform `platforms[id]` buckets with seamless legacy fallback and v1 migration alignment; 453/453 EN/KO i18n keys and 145/145 unit tests passing. | Ready for Upload |
+| 1.6.0 | 2027-01-01 | Opt-in YouTube support (`/watch`, `/live/`, excluding `/shorts/`) via `optional_host_permissions` + `scripting` with 3-button native control-bar integration (`Settings`, `AI Chunk`, `Sentence Reflow`), Coral Red theme, per-tab AI Sync/AI Chunk OFF-by-default isolation, isolated YouTube display styles & `Aa` list size, automatic duplicate-secondary disable, and YouTube Auto-Caption `Sentence Reflow` (`Primary` header, control bar, `S` hotkey, midpoint balanced clause split, fresh-chunk prompt modal, `en-asr`/`en-asr-sent` cache isolation); unlimited extension-origin IndexedDB chunk cache with one-shot migration; Allow-List JSON Backup & non-destructive Restore (`API > Backup`, API keys excluded); always-on hover auto-pause (even with Chunk OFF), wider balanced 2-line wrap, auto-exit drag mode on tab switch, Bookmark Filter finished-clip highlight pin, and root-anchored OFF toolbar icons; 513/513 EN/KO i18n keys and 175/175 unit tests passing. | Ready to Upload |
+| 1.5.2 | 2026-12-31 | Moved `autoPreprocess` (Auto-analyze new chunks), `promptOnCachedEpisode` (Ask before reusing cached chunks), and `showSecondaryInList` (Show secondary subtitles in transcript) from `lp_settings_v2.shared` into per-platform `platforms[id]` buckets with seamless legacy fallback and v1 migration alignment; 453/453 EN/KO i18n keys and 145/145 unit tests passing. | Published |
 | 1.5.1 | 2026-12-30 | 3-stage Custom Model ID validation (`assessCustomModelCompatibility()` in `src/core/ai-providers.js`): blocks malformed slugs/URLs (`is-error`), surfaces non-blocking yellow role warnings (`is-warn`, save allowed) when STT vs. text models appear mismatched (including honest Sync test warnings and OpenRouter `provider/model` hints), distinguishes STT vs. text custom model field descriptions, and appends model compatibility hints on 404 & model-related 400 API errors; 453/453 EN/KO i18n keys and 144/144 unit tests passing. | Published |
 | 1.5.0 | 2026-12-29 | Multi-provider AI Sync (`Google Gemini` default free tier, `OpenAI Whisper`, `Groq Whisper Turbo`) and AI Chunk (`Google Gemini` default free tier, `OpenAI`, `Anthropic Claude`, `OpenRouter`) with per-provider key retention (`providerConfigs`), custom model ID escape hatch, inline zero-CLS key copy button, and `optional_host_permissions` runtime requests; gated English Prosody Rhythm to require both English audio and English primary subtitles across Disney+ and Netflix; hardened legacy Disney+ Gemini key migration into `providerConfigs.gemini`; 445/445 EN/KO i18n keys and 142/142 unit tests passing. | Published |
 | 1.4.0 | 2026-12-27 | Automatic one-shot cross-extension migration (`LP_EXPORT_LEGACY_V1` → `{ ok, version, data }`) from legacy `Language Player for Disney+` (`apkfpbmgeejmlgceglflmekcnmnmkpgg` `v1.3.8+`) into `lp_*_v2` (`disney:*` namespace) with non-destructive union bookmark merge, cue-level episode chunk cache merge, write-failure retry safety, and dismissible Side Panel confirmation banner; hardened `DLP_CHUNK_ANALYZE_BATCH` `sendMessage` calls with `safeRuntimeSendAsync` against synchronous `Extension context invalidated.` errors; 392/392 EN/KO i18n keys and 125/125 unit tests passing. | Published |

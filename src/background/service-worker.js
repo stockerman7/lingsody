@@ -33,6 +33,7 @@ import {
   lookupWordMeaningWithProvider,
   testProviderConnection,
 } from './ai-router.js';
+import { ensureChunkDbMigrated, getChunkDb } from './chunk-db.js';
 
 const AI_JOB_LOCK_KEY = 'dlp_ai_sync_job_state';
 const CHUNK_SEARCH_TAB_KEY = 'dlp_chunk_search_tab_id';
@@ -44,19 +45,22 @@ const SIDEPANEL_PATH = 'src/sidepanel/sidepanel.html';
 const OFFSCREEN_PATH = 'src/offscreen/offscreen.html';
 const CAPTURE_DURATION_MS = 8500;
 const GOOGLE_SEARCH_URL_RE = /^https:\/\/www\.google\.com\/search\?/i;
+const YOUTUBE_ORIGIN = 'https://www.youtube.com/*';
+const YT_SCRIPT_MAIN_ID = 'lingsody-youtube-main';
+const YT_SCRIPT_ISOLATED_ID = 'lingsody-youtube-isolated';
 
 const ACTIVE_ICONS = {
-  16: 'icons/icon-16.png',
-  32: 'icons/icon-32.png',
-  48: 'icons/icon-48.png',
-  128: 'icons/icon-128.png',
+  16: '/icons/icon-16.png',
+  32: '/icons/icon-32.png',
+  48: '/icons/icon-48.png',
+  128: '/icons/icon-128.png',
 };
 
 const OFF_ICONS = {
-  16: 'icons/icon-off-16.png',
-  32: 'icons/icon-off-32.png',
-  48: 'icons/icon-off-48.png',
-  128: 'icons/icon-off-128.png',
+  16: '/icons/icon-off-16.png',
+  32: '/icons/icon-off-32.png',
+  48: '/icons/icon-off-48.png',
+  128: '/icons/icon-off-128.png',
 };
 
 const offscreenExactStartTimes = new Map(); // tabId -> Promise<number|null>
@@ -64,6 +68,120 @@ const tabChunkControllers = new Map(); // tabId -> Set<AbortController>
 let aiSyncInFlight = false;
 let contextMenuRegisterChain = Promise.resolve();
 let legacyImportInFlight = null;
+let youtubePermissionGrantedCache = null;
+let youtubeScriptSyncChain = Promise.resolve();
+
+async function hasYouTubeHostPermission() {
+  if (!chrome.permissions || typeof chrome.permissions.contains !== 'function') {
+    youtubePermissionGrantedCache = false;
+    return false;
+  }
+  try {
+    const granted = await chrome.permissions.contains({ origins: [YOUTUBE_ORIGIN] });
+    youtubePermissionGrantedCache = Boolean(granted);
+    return youtubePermissionGrantedCache;
+  } catch {
+    youtubePermissionGrantedCache = false;
+    return false;
+  }
+}
+
+// Warm permission cache on ephemeral SW wakeup so action.onClicked can open Side Panel synchronously
+hasYouTubeHostPermission().catch(() => {});
+
+function syncYouTubeDynamicScripts() {
+  // Serialize concurrent calls (e.g. chrome.permissions.onAdded + LP_YOUTUBE_ENABLE_AFTER_GRANT)
+  // so two callers never race on getRegisteredContentScripts -> registerContentScripts.
+  const run = youtubeScriptSyncChain.then(async () => {
+    const granted = await hasYouTubeHostPermission();
+    if (!chrome.scripting || typeof chrome.scripting.getRegisteredContentScripts !== 'function') {
+      return { ok: true, granted };
+    }
+    try {
+      const existing = await chrome.scripting
+        .getRegisteredContentScripts({ ids: [YT_SCRIPT_MAIN_ID, YT_SCRIPT_ISOLATED_ID] })
+        .catch(() => []);
+      const existingIds = new Set(existing.map((s) => s.id));
+
+      if (granted) {
+        const toRegister = [];
+        if (!existingIds.has(YT_SCRIPT_MAIN_ID)) {
+          toRegister.push({
+            id: YT_SCRIPT_MAIN_ID,
+            matches: [YOUTUBE_ORIGIN],
+            js: ['src/platforms/youtube/main/youtube-bridge.js'],
+            runAt: 'document_start',
+            world: 'MAIN',
+            persistAcrossSessions: true,
+          });
+        }
+        if (!existingIds.has(YT_SCRIPT_ISOLATED_ID)) {
+          toRegister.push({
+            id: YT_SCRIPT_ISOLATED_ID,
+            matches: [YOUTUBE_ORIGIN],
+            js: ['src/content/loader.js'],
+            runAt: 'document_idle',
+            world: 'ISOLATED',
+            persistAcrossSessions: true,
+          });
+        }
+        if (toRegister.length > 0) {
+          await chrome.scripting.registerContentScripts(toRegister);
+        }
+      } else if (existingIds.size > 0) {
+        await chrome.scripting.unregisterContentScripts({ ids: Array.from(existingIds) });
+      }
+      return { ok: true, granted };
+    } catch (err) {
+      console.error('[Lingsody:sw] Failed to sync YouTube dynamic scripts:', err);
+      return { ok: false, granted, error: String(err && err.message ? err.message : err) };
+    }
+  });
+  youtubeScriptSyncChain = run.catch(() => {});
+  return run;
+}
+
+async function injectYouTubeIntoOpenTabs() {
+  if (!chrome.scripting || typeof chrome.scripting.executeScript !== 'function') {
+    return { injectedCount: 0, openTabsCount: 0, failedCount: 0 };
+  }
+  let tabs = [];
+  try {
+    tabs = await chrome.tabs.query({ url: YOUTUBE_ORIGIN });
+  } catch {
+    return { injectedCount: 0, openTabsCount: 0, failedCount: 0 };
+  }
+
+  let injectedCount = 0;
+  let failedCount = 0;
+
+  for (const tab of tabs) {
+    if (!tab || typeof tab.id !== 'number') continue;
+    // Skip tabs that already have a live Lingsody content script
+    const existingState = await chrome.tabs
+      .sendMessage(tab.id, { type: 'DLP_GET_STATE' })
+      .catch(() => null);
+    if (existingState && existingState.ok) continue;
+
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        files: ['src/platforms/youtube/main/youtube-bridge.js'],
+        world: 'MAIN',
+      });
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        files: ['src/content/loader.js'],
+        world: 'ISOLATED',
+      });
+      injectedCount += 1;
+    } catch {
+      failedCount += 1;
+    }
+  }
+
+  return { injectedCount, openTabsCount: tabs.length, failedCount };
+}
 
 function requestLegacyExtensionExport(extensionId = LEGACY_DISNEY_EXT_ID, timeoutMs = 4000) {
   return new Promise((resolve) => {
@@ -264,6 +382,23 @@ async function syncActionBadgeForTab(tabId, url, v2) {
       return;
     }
 
+    if (platform.optionalPermission && platform.id === 'youtube') {
+      const ytGranted = await hasYouTubeHostPermission();
+      if (!ytGranted) {
+        await chrome.action.setIcon({ tabId, path: OFF_ICONS });
+        await chrome.action.setBadgeText({ tabId, text: '' });
+        await chrome.action.setTitle({
+          tabId,
+          title: t(
+            'actionTitleYoutubeNotEnabled',
+            undefined,
+            'Lingsody (YouTube): Click to open Side Panel and enable YouTube'
+          ),
+        });
+        return;
+      }
+    }
+
     const enabled = isPlatformEnabled(v2, platform.id);
     await chrome.action.setIcon({ tabId, path: enabled ? ACTIVE_ICONS : OFF_ICONS });
     if (enabled) {
@@ -421,6 +556,18 @@ async function toggleExtensionForTab(tab = null) {
       return;
     }
 
+    // If YouTube host permission is not yet granted, open the Side Panel so the user
+    // immediately sees the one-click [Enable YouTube] onboarding banner instead of toggling silently.
+    if (platform.optionalPermission && platform.id === 'youtube') {
+      const ytGranted = await hasYouTubeHostPermission();
+      if (!ytGranted) {
+        if (targetTab && typeof targetTab.id === 'number') {
+          await toggleSidePanelForTab(targetTab.id, targetTab.url);
+        }
+        return;
+      }
+    }
+
     const v2 = await readSettingsV2();
     const nextEnabled = !isPlatformEnabled(v2, platform.id);
     const updated = setPlatformEnabledInV2(v2, platform.id, nextEnabled);
@@ -464,9 +611,23 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   offscreenExactStartTimes.delete(tabId);
 });
 
-chrome.action.onClicked.addListener(async (tab) => {
+chrome.action.onClicked.addListener((tab) => {
   try {
-    await toggleExtensionForTab(tab);
+    // Preserve synchronous user gesture for chrome.sidePanel.open() when clicking the toolbar icon
+    // on an ungranted YouTube tab (opens the Side Panel directly to the [Enable YouTube] banner).
+    const platform = detectPlatform(tab?.url || '');
+    if (
+      tab &&
+      typeof tab.id === 'number' &&
+      platform &&
+      platform.optionalPermission &&
+      platform.id === 'youtube' &&
+      youtubePermissionGrantedCache === false
+    ) {
+      toggleSidePanelForTab(tab.id, tab.url).catch(() => {});
+      return;
+    }
+    toggleExtensionForTab(tab).catch(() => {});
   } catch {
     // Ignore transient action errors
   }
@@ -1282,6 +1443,207 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === 'LP_CHUNK_DB_LOAD') {
+    (async () => {
+      try {
+        await ensureChunkDbMigrated().catch(() => {});
+        const db = getChunkDb();
+        const result = await db.loadEpisode(
+          message.canonicalKey,
+          message.epPrefix || '',
+          { exactOnly: Boolean(message.exactOnly) }
+        );
+        safeSendResponse(sendResponse, { ok: true, ...result });
+      } catch (err) {
+        safeSendResponse(sendResponse, {
+          ok: false,
+          cues: {},
+          error: String(err && err.message ? err.message : err),
+        });
+      }
+    })();
+    return true;
+  }
+
+  if (message.type === 'LP_CHUNK_DB_SAVE') {
+    (async () => {
+      try {
+        await ensureChunkDbMigrated().catch(() => {});
+        const db = getChunkDb();
+        const saved = await db.saveEpisode(
+          message.canonicalKey,
+          message.cuesObj || {},
+          message.epPrefix || '',
+          { exactOnly: Boolean(message.exactOnly) }
+        );
+        safeSendResponse(sendResponse, { ok: true, saved: Boolean(saved) });
+      } catch (err) {
+        safeSendResponse(sendResponse, {
+          ok: false,
+          saved: false,
+          error: String(err && err.message ? err.message : err),
+        });
+      }
+    })();
+    return true;
+  }
+
+  if (message.type === 'LP_CHUNK_DB_CLEAR_EPISODE') {
+    (async () => {
+      try {
+        await ensureChunkDbMigrated().catch(() => {});
+        const db = getChunkDb();
+        await db.clearEpisode(message.epPrefix || '', message.exactKey || '');
+        safeSendResponse(sendResponse, { ok: true });
+      } catch (err) {
+        safeSendResponse(sendResponse, {
+          ok: false,
+          error: String(err && err.message ? err.message : err),
+        });
+      }
+    })();
+    return true;
+  }
+
+  if (message.type === 'LP_CHUNK_DB_CLEAR_ALL') {
+    (async () => {
+      try {
+        await ensureChunkDbMigrated().catch(() => {});
+        const db = getChunkDb();
+        await db.clearAll();
+        safeSendResponse(sendResponse, { ok: true });
+      } catch (err) {
+        safeSendResponse(sendResponse, {
+          ok: false,
+          error: String(err && err.message ? err.message : err),
+        });
+      }
+    })();
+    return true;
+  }
+
+  if (message.type === 'LP_CHUNK_DB_EXPORT') {
+    (async () => {
+      try {
+        await ensureChunkDbMigrated().catch(() => {});
+        const db = getChunkDb();
+        const map = await db.exportAllAsMap();
+        safeSendResponse(sendResponse, { ok: true, map });
+      } catch (err) {
+        safeSendResponse(sendResponse, {
+          ok: false,
+          map: {},
+          error: String(err && err.message ? err.message : err),
+        });
+      }
+    })();
+    return true;
+  }
+
+  if (message.type === 'LP_CHUNK_DB_MERGE') {
+    (async () => {
+      try {
+        await ensureChunkDbMigrated().catch(() => {});
+        const db = getChunkDb();
+        const res = await db.mergeImportedMap(message.chunkMap || {});
+        safeSendResponse(sendResponse, { ok: true, ...res });
+      } catch (err) {
+        safeSendResponse(sendResponse, {
+          ok: false,
+          error: String(err && err.message ? err.message : err),
+        });
+      }
+    })();
+    return true;
+  }
+
+  if (message.type === 'LP_CHUNK_DB_STATS') {
+    (async () => {
+      try {
+        await ensureChunkDbMigrated().catch(() => {});
+        const db = getChunkDb();
+        const stats = await db.getStats();
+        safeSendResponse(sendResponse, { ok: true, ...stats });
+      } catch (err) {
+        safeSendResponse(sendResponse, {
+          ok: false,
+          totalEpisodes: 0,
+          totalCues: 0,
+          byPlatform: { disney: 0, netflix: 0, youtube: 0, other: 0 },
+          error: String(err && err.message ? err.message : err),
+        });
+      }
+    })();
+    return true;
+  }
+
+  if (message.type === 'LP_YOUTUBE_GET_STATUS') {
+    (async () => {
+      try {
+        const granted = await hasYouTubeHostPermission();
+        safeSendResponse(sendResponse, { ok: true, granted });
+      } catch (err) {
+        safeSendResponse(sendResponse, {
+          ok: false,
+          granted: false,
+          error: String(err && err.message ? err.message : err),
+        });
+      }
+    })();
+    return true;
+  }
+
+  if (message.type === 'LP_YOUTUBE_ENABLE_AFTER_GRANT') {
+    (async () => {
+      try {
+        const syncRes = await syncYouTubeDynamicScripts();
+        let injection = { injectedCount: 0, openTabsCount: 0, failedCount: 0 };
+        if (syncRes.granted) {
+          injection = await injectYouTubeIntoOpenTabs();
+        }
+        await syncAllTabsSidePanel();
+        await syncAllTabsActionBadge();
+        safeSendResponse(sendResponse, {
+          ok: Boolean(syncRes.ok && syncRes.granted),
+          granted: Boolean(syncRes.granted),
+          ...injection,
+        });
+      } catch (err) {
+        safeSendResponse(sendResponse, {
+          ok: false,
+          granted: false,
+          error: String(err && err.message ? err.message : err),
+        });
+      }
+    })();
+    return true;
+  }
+
+  if (message.type === 'LP_YOUTUBE_DISABLE') {
+    (async () => {
+      try {
+        if (chrome.scripting && typeof chrome.scripting.unregisterContentScripts === 'function') {
+          await chrome.scripting
+            .unregisterContentScripts({ ids: [YT_SCRIPT_MAIN_ID, YT_SCRIPT_ISOLATED_ID] })
+            .catch(() => {});
+        }
+        let removed = false;
+        if (chrome.permissions && typeof chrome.permissions.remove === 'function') {
+          removed = await chrome.permissions.remove({ origins: [YOUTUBE_ORIGIN] }).catch(() => false);
+        }
+        const granted = await hasYouTubeHostPermission();
+        await syncAllTabsActionBadge();
+        safeSendResponse(sendResponse, { ok: !granted, granted, removed });
+      } catch (err) {
+        safeSendResponse(sendResponse, {
+          ok: false,
+          error: String(err && err.message ? err.message : err),
+        });
+      }
+    })();
+    return true;
+  }
+
   if (message.type === 'DLP_CHUNK_OPEN_SEARCH_TAB') {
     (async () => {
       try {
@@ -1391,6 +1753,8 @@ if (chrome.contextMenus && chrome.contextMenus.onClicked) {
 async function initializeServiceWorker() {
   try {
     await ensureStorageMigrated().catch(() => {});
+    await ensureChunkDbMigrated().catch(() => {});
+    await syncYouTubeDynamicScripts().catch(() => {});
     await configureSidePanelBehavior();
     await registerContextMenus();
     await chrome.storage.session.set({ [AI_JOB_LOCK_KEY]: 'idle' }).catch(() => {});
@@ -1399,6 +1763,30 @@ async function initializeServiceWorker() {
   } catch (err) {
     console.error('[Lingsody:sw] Failed to initialize service worker:', err);
   }
+}
+
+if (chrome.permissions && chrome.permissions.onAdded) {
+  chrome.permissions.onAdded.addListener((permissions) => {
+    const origins = Array.isArray(permissions?.origins) ? permissions.origins : [];
+    if (origins.some((o) => o === YOUTUBE_ORIGIN || o.includes('youtube.com'))) {
+      youtubePermissionGrantedCache = true;
+      syncYouTubeDynamicScripts()
+        .then(() => syncAllTabsActionBadge())
+        .catch(() => {});
+    }
+  });
+}
+
+if (chrome.permissions && chrome.permissions.onRemoved) {
+  chrome.permissions.onRemoved.addListener((permissions) => {
+    const origins = Array.isArray(permissions?.origins) ? permissions.origins : [];
+    if (origins.some((o) => o === YOUTUBE_ORIGIN || o.includes('youtube.com'))) {
+      youtubePermissionGrantedCache = false;
+      syncYouTubeDynamicScripts()
+        .then(() => syncAllTabsActionBadge())
+        .catch(() => {});
+    }
+  });
 }
 
 chrome.runtime.onInstalled.addListener(() => {

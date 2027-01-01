@@ -11,8 +11,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
+const YOUTUBE_OPTIONAL_HOST_PERMISSION = 'https://www.youtube.com/*';
+
 const TARGET_CONFIGS = {
   unified: {
+    extraOptionalHostPermissions: [YOUTUBE_OPTIONAL_HOST_PERMISSION],
     commands: {
       'toggle-extension': {
         suggested_key: {
@@ -70,7 +73,11 @@ const TARGET_CONFIGS = {
           'src/storage/*',
           'src/ui/*',
         ],
-        matches: ['https://*.disneyplus.com/*', 'https://www.netflix.com/*'],
+        matches: [
+          'https://*.disneyplus.com/*',
+          'https://www.netflix.com/*',
+          'https://www.youtube.com/*',
+        ],
       },
     ],
   },
@@ -183,11 +190,14 @@ export function buildManifestObject(baseManifest, target = 'unified') {
   if (!cfg) {
     throw new Error(`Unsupported target "${target}". Expected one of: ${Object.keys(TARGET_CONFIGS).join(', ')}`);
   }
+  const extraOptional = Array.isArray(cfg.extraOptionalHostPermissions)
+    ? cfg.extraOptionalHostPermissions
+    : [];
   return {
     ...baseManifest,
     commands: cfg.commands,
     host_permissions: cfg.host_permissions,
-    optional_host_permissions: [...OPTIONAL_AI_HOST_PERMISSIONS],
+    optional_host_permissions: [...OPTIONAL_AI_HOST_PERMISSIONS, ...extraOptional],
     content_scripts: cfg.content_scripts,
     web_accessible_resources: cfg.web_accessible_resources,
   };

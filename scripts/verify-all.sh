@@ -3,7 +3,7 @@
 # Gates:
 #   1. JS/ESM syntax check (node --check)
 #   2. Trusted Types CSP check (zero innerHTML/outerHTML/insertAdjacentHTML in src/)
-#   3. Platform adapter isolation (shared layers cannot directly import platforms/disney|netflix)
+#   3. Platform adapter isolation (shared layers cannot directly import platforms/disney|netflix|youtube)
 #   4. _locales/{en,ko} 1:1 key, placeholder & Chromium MessageBundle check
 #   5. Unit test suite (npm test / node --test)
 
@@ -58,7 +58,7 @@ done
 if [ ${#SHARED_DIRS[@]} -eq 0 ]; then
   echo "  SKIP: Shared src/ directories not scaffolded yet."
 else
-  if grep -rnE "(from[[:space:]]+['\"][^'\"]*platforms/(disney|netflix)|import[[:space:]]*\([[:space:]]*['\"][^'\"]*platforms/(disney|netflix))" "${SHARED_DIRS[@]}"; then
+  if grep -rnE "(from[[:space:]]+['\"][^'\"]*platforms/(disney|netflix|youtube)|import[[:space:]]*\([[:space:]]*['\"][^'\"]*platforms/(disney|netflix|youtube))" "${SHARED_DIRS[@]}"; then
     echo "  FAIL: Shared layer directly imports platform-specific module. Route through src/platforms/registry.js."
     FAIL=1
   else

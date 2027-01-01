@@ -1,11 +1,11 @@
 {
   "name": "lingsody",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "private": true,
-  "description": "Lingsody — AI Chunk + Dual Subtitles Language Player for Disney+ and Netflix",
+  "description": "Lingsody — AI Chunk + Dual Subtitles Language Player for Disney+, Netflix, and YouTube",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.js tests/core/*.test.js tests/platforms/*.test.js",
+    "test": "node --test tests/*.test.js tests/core/*.test.js tests/platforms/*.test.js tests/storage/*.test.js",
     "build:manifest": "node scripts/build-manifest.mjs --target=unified",
     "build:manifest:disney": "node scripts/build-manifest.mjs --target=disney",
     "build:manifest:netflix": "node scripts/build-manifest.mjs --target=netflix",

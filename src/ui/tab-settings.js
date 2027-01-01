@@ -42,10 +42,11 @@ function trackPreferenceKey(track) {
 }
 
 export class SettingsTab {
-  constructor({ onUpdateTrack, onUpdateRhythm, onToggleDragMode }) {
+  constructor({ onUpdateTrack, onUpdateRhythm, onToggleDragMode, onUpdateSentenceReflow = null }) {
     this._onUpdateTrack = onUpdateTrack;
     this._onUpdateRhythm = onUpdateRhythm;
     this._onToggleDragMode = onToggleDragMode;
+    this._onUpdateSentenceReflow = onUpdateSentenceReflow;
 
     this._tracksSignature = '';
     this._activeSlot = 'primary';
@@ -87,14 +88,14 @@ export class SettingsTab {
       text.textContent = def.label;
 
       btn.append(dot, text);
-      btn.addEventListener('click', () => this._selectSlot(def.slot));
+      btn.addEventListener('click', () => this._selectSlot(def.slot, { userInitiated: true }));
       btn.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           e.preventDefault();
           const idx = STYLE_SLOTS.indexOf(def.slot);
           const dir = e.key === 'ArrowRight' ? 1 : -1;
           const nextSlot = STYLE_SLOTS[(idx + dir + STYLE_SLOTS.length) % STYLE_SLOTS.length];
-          this._selectSlot(nextSlot);
+          this._selectSlot(nextSlot, { userInitiated: true });
           this._subtabs[nextSlot].btn.focus();
         }
       });
@@ -123,8 +124,14 @@ export class SettingsTab {
     this._selectSlot('primary');
   }
 
-  _selectSlot(slot) {
+  _selectSlot(slot, { userInitiated = false } = {}) {
     const next = STYLE_SLOTS.includes(slot) ? slot : 'primary';
+    if (userInitiated && this._lastDragSlot && next !== this._lastDragSlot) {
+      this._lastDragSlot = null;
+      if (typeof this._onToggleDragMode === 'function') {
+        this._onToggleDragMode(null);
+      }
+    }
     this._activeSlot = next;
 
     for (const key of STYLE_SLOTS) {
@@ -168,7 +175,7 @@ export class SettingsTab {
     }
   }
 
-  _syncSubtabDot(slot, cfg) {
+  _syncSubtabDot(slot, cfg, adapterSlot = null, trackCount = 0) {
     const tab = this._subtabs[slot];
     if (!tab || !cfg) return;
     const label =
@@ -176,7 +183,10 @@ export class SettingsTab {
         ? t('slotPrimary', undefined, 'Primary')
         : t('slotSecondary', undefined, 'Secondary');
 
-    if (cfg.language === 'none') {
+    const secondaryUnavailable =
+      slot === 'secondary' && trackCount > 0 && (!adapterSlot || !adapterSlot.track);
+
+    if (cfg.language === 'none' || secondaryUnavailable) {
       tab.dot.classList.remove('is-on', 'is-hidden');
       tab.btn.title = t('styleStatusOff', [label], '$1 · Off');
     } else if (cfg.hidden) {
@@ -207,6 +217,51 @@ export class SettingsTab {
     tagSpan.textContent = tag;
     titleWrap.append(titleSpan, tagSpan);
 
+    const headerActions = document.createElement('div');
+    headerActions.className = 'dlp-card-header-actions';
+
+    let reflowWrap = null;
+    let reflowSep = null;
+    let reflowSwitch = null;
+    if (slot === 'primary') {
+      const reflowTip = t(
+        'styleSentenceReflowTip',
+        undefined,
+        'Sentence Reflow (Auto) · Shortcut S'
+      );
+      reflowWrap = document.createElement('label');
+      reflowWrap.className = 'dlp-switch-wrap';
+      reflowWrap.title = reflowTip;
+      reflowWrap.style.display = 'none';
+      const reflowLabel = document.createElement('span');
+      reflowLabel.className = 'dlp-switch-label';
+      reflowLabel.textContent = t('styleSentenceReflowShort', undefined, 'Reflow');
+      reflowSwitch = document.createElement('button');
+      reflowSwitch.type = 'button';
+      reflowSwitch.className = 'dlp-switch';
+      reflowSwitch.title = reflowTip;
+      reflowSwitch.setAttribute('role', 'switch');
+      reflowSwitch.setAttribute('aria-checked', 'false');
+      reflowSwitch.setAttribute(
+        'aria-label',
+        t('styleSentenceReflowAria', undefined, 'Toggle YouTube auto-caption sentence reflow')
+      );
+      reflowSwitch.addEventListener('click', () => {
+        const next = reflowSwitch.getAttribute('aria-checked') !== 'true';
+        if (this._onUpdateSentenceReflow) {
+          this._onUpdateSentenceReflow(next);
+        }
+      });
+      reflowWrap.append(reflowLabel, reflowSwitch);
+
+      reflowSep = document.createElement('span');
+      reflowSep.className = 'dlp-card-header-sep';
+      reflowSep.setAttribute('aria-hidden', 'true');
+      reflowSep.style.display = 'none';
+
+      headerActions.append(reflowWrap, reflowSep);
+    }
+
     const hideTip = t(
       'footerHiddenTooltip',
       undefined,
@@ -230,7 +285,8 @@ export class SettingsTab {
       this._onUpdateTrack(slot, { hidden: next });
     });
     switchWrap.append(switchLabel, hideSwitch);
-    header.append(titleWrap, switchWrap);
+    headerActions.appendChild(switchWrap);
+    header.append(titleWrap, headerActions);
 
     // 1. Language selector
     const langField = this._createField(t('styleLangLabel', undefined, 'Subtitle language'));
@@ -382,6 +438,9 @@ export class SettingsTab {
       bgVal: bgField.val,
       singleBtn,
       multiBtn,
+      reflowWrap,
+      reflowSep,
+      reflowSwitch,
     };
   }
 
@@ -674,7 +733,7 @@ export class SettingsTab {
     return input;
   }
 
-  sync({ settings, adapterState, dragSlot }) {
+  sync({ settings, adapterState, dragSlot, supportsSentenceReflow = false }) {
     if ((dragSlot === 'primary' || dragSlot === 'secondary') && dragSlot !== this._lastDragSlot) {
       this._selectSlot(dragSlot);
     }
@@ -689,11 +748,24 @@ export class SettingsTab {
       this._populateLanguageOptions('secondary', tracks);
     }
 
-    this._syncCard('primary', settings.primary, adapterState.primary, dragSlot === 'primary');
-    this._syncCard('secondary', settings.secondary, adapterState.secondary, dragSlot === 'secondary');
+    const primaryTrackKey =
+      adapterState.primary && adapterState.primary.track
+        ? trackPreferenceKey(adapterState.primary.track)
+        : '';
+
+    this._syncCard('primary', settings.primary, adapterState.primary, dragSlot === 'primary', {
+      trackCount: tracks.length,
+      primaryTrackKey,
+      supportsSentenceReflow: Boolean(supportsSentenceReflow),
+      sentenceReflow: Boolean(settings.sentenceReflow),
+    });
+    this._syncCard('secondary', settings.secondary, adapterState.secondary, dragSlot === 'secondary', {
+      trackCount: tracks.length,
+      primaryTrackKey,
+    });
     this._syncRhythmCard(settings.rhythm || DEFAULT_RHYTHM, settings.primary);
-    this._syncSubtabDot('primary', settings.primary);
-    this._syncSubtabDot('secondary', settings.secondary);
+    this._syncSubtabDot('primary', settings.primary, adapterState.primary, tracks.length);
+    this._syncSubtabDot('secondary', settings.secondary, adapterState.secondary, tracks.length);
     this._syncRhythmSubtabDot(settings.rhythm || DEFAULT_RHYTHM, settings.primary);
   }
 
@@ -730,12 +802,27 @@ export class SettingsTab {
     }
   }
 
-  _syncCard(slot, cfg, adapterSlot, isDragging) {
+  _syncCard(
+    slot,
+    cfg,
+    adapterSlot,
+    isDragging,
+    { trackCount = 0, primaryTrackKey = '', supportsSentenceReflow = false, sentenceReflow = false } = {}
+  ) {
     const c = this._cards[slot];
 
     c.hideSwitch.setAttribute('aria-checked', String(Boolean(cfg.hidden)));
 
-    if (cfg.language === 'none') {
+    if (slot === 'secondary') {
+      for (const opt of Array.from(c.langSelect.options)) {
+        opt.disabled = Boolean(primaryTrackKey && opt.value && opt.value !== 'none' && opt.value === primaryTrackKey);
+      }
+    }
+
+    const secondaryUnavailable =
+      slot === 'secondary' && trackCount > 0 && (!adapterSlot || !adapterSlot.track);
+
+    if (cfg.language === 'none' || secondaryUnavailable) {
       c.langSelect.value = 'none';
     } else if (adapterSlot && adapterSlot.track) {
       const activeKey = trackPreferenceKey(adapterSlot.track);
@@ -777,5 +864,13 @@ export class SettingsTab {
 
     c.singleBtn.classList.toggle('is-active', cfg.lineWrap === 'single');
     c.multiBtn.classList.toggle('is-active', cfg.lineWrap !== 'single');
+
+    if (c.reflowWrap && c.reflowSwitch) {
+      c.reflowWrap.style.display = supportsSentenceReflow ? 'inline-flex' : 'none';
+      if (c.reflowSep) {
+        c.reflowSep.style.display = supportsSentenceReflow ? 'inline-block' : 'none';
+      }
+      c.reflowSwitch.setAttribute('aria-checked', String(Boolean(sentenceReflow)));
+    }
   }
 }

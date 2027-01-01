@@ -751,3 +751,83 @@ test('autoPreprocess, promptOnCachedEpisode, and showSecondaryInList are strictl
   assert.equal(store.get('disney').chunkApi.promptOnCachedEpisode, true);
   assert.equal(store.get('netflix').chunkApi.promptOnCachedEpisode, false);
 });
+
+test('YouTube isolates listTextSize and primary/secondary subtitle styles while Disney+ and Netflix continue sharing them', async () => {
+  const store = new SettingsStore('disney');
+
+  // 1) Updating style & listTextSize on Disney+ propagates to Netflix, but NOT YouTube
+  await store.update({ listTextSize: 3 });
+  await store.updateTrack('primary', {
+    scale: 1.3,
+    color: '#ffe066',
+    weightLevel: 5,
+    shadowLevel: 4,
+    bgOpacity: 40,
+    lineWrap: 'single',
+  });
+  await store.updateTrack('secondary', {
+    scale: 0.95,
+    color: '#99e6ff',
+    weightLevel: 2,
+    shadowLevel: 1,
+    bgOpacity: 20,
+    lineWrap: 'single',
+  });
+
+  // Disney+ & Netflix stay 100% shared
+  assert.equal(store.get('disney').listTextSize, 3);
+  assert.equal(store.get('netflix').listTextSize, 3);
+  assert.equal(store.get('netflix').primary.scale, 1.3);
+  assert.equal(store.get('netflix').primary.color, '#ffe066');
+  assert.equal(store.get('netflix').primary.weightLevel, 5);
+  assert.equal(store.get('netflix').primary.shadowLevel, 4);
+  assert.equal(store.get('netflix').primary.bgOpacity, 40);
+  assert.equal(store.get('netflix').primary.lineWrap, 'single');
+  assert.equal(store.get('netflix').secondary.scale, 0.95);
+  assert.equal(store.get('netflix').secondary.color, '#99e6ff');
+
+  // YouTube remains completely isolated at its own defaults
+  assert.equal(store.get('youtube').listTextSize, 2);
+  assert.equal(store.get('youtube').primary.scale, 1.0);
+  assert.equal(store.get('youtube').primary.color, '#ffffff');
+  assert.equal(store.get('youtube').primary.lineWrap, 'multi');
+  assert.equal(store.get('youtube').secondary.scale, 0.8);
+
+  // 2) Updating YouTube style & listTextSize does NOT affect Disney+ or Netflix
+  store.setPlatformId('youtube');
+  await store.update({ listTextSize: 1 });
+  await store.updateTrack('primary', {
+    scale: 0.85,
+    color: '#ffccd5',
+    weightLevel: 4,
+    shadowLevel: 3,
+    bgOpacity: 60,
+    lineWrap: 'multi',
+  });
+  await store.updateTrack('secondary', {
+    scale: 0.7,
+    color: '#ffba42',
+    lineWrap: 'multi',
+  });
+
+  assert.equal(store.get('youtube').listTextSize, 1);
+  assert.equal(store.get('youtube').primary.scale, 0.85);
+  assert.equal(store.get('youtube').primary.color, '#ffccd5');
+  assert.equal(store.get('youtube').primary.bgOpacity, 60);
+  assert.equal(store.get('youtube').secondary.scale, 0.7);
+  assert.equal(store.get('youtube').secondary.color, '#ffba42');
+
+  // Disney+ & Netflix remain untouched
+  assert.equal(store.get('disney').listTextSize, 3);
+  assert.equal(store.get('netflix').listTextSize, 3);
+  assert.equal(store.get('disney').primary.scale, 1.3);
+  assert.equal(store.get('netflix').primary.scale, 1.3);
+  assert.equal(store.get('disney').primary.color, '#ffe066');
+  assert.equal(store.get('netflix').secondary.color, '#99e6ff');
+
+  // 3) Updating Netflix still syncs back to Disney+ without touching YouTube
+  await store.updateTrack('primary', { scale: 1.15 }, 'netflix');
+  assert.equal(store.get('disney').primary.scale, 1.15);
+  assert.equal(store.get('netflix').primary.scale, 1.15);
+  assert.equal(store.get('youtube').primary.scale, 0.85);
+});

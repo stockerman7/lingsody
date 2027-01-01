@@ -8,10 +8,21 @@ import {
   getProviderOrigin,
   providerNeedsOptionalPermission,
 } from '../core/ai-providers.js';
-import { HOTKEY_ACTIONS, SettingsStore, shouldResetAiSyncForEpisode } from '../storage/settings.js';
+import {
+  HOTKEY_ACTIONS,
+  SETTINGS_STORAGE_KEY,
+  SettingsStore,
+  shouldResetAiSyncForEpisode,
+} from '../storage/settings.js';
 import { NON_REPEATABLE_ACTIONS, REPEAT_THROTTLE_MS } from '../content/hotkeys.js';
-import { extractEpisodeKey } from '../storage/ai-sync-cache.js';
+import { AI_SYNC_CACHE_STORAGE_KEY, extractEpisodeKey } from '../storage/ai-sync-cache.js';
 import { clearAllChunkCache, clearEpisodeChunkCache } from '../storage/chunk-cache.js';
+import {
+  buildBackupPayload,
+  formatBackupFilename,
+  restoreBackupPayload,
+  validateBackupPayload,
+} from '../storage/backup.js';
 import {
   LEGACY_DISNEY_MIGRATED_KEY,
   LEGACY_IMPORT_NOTICE_KEY,
@@ -32,6 +43,7 @@ import { ApiTab } from '../ui/tab-api.js';
 import { attachSidePanelPointerAutoBlur } from './focus-guard.js';
 
 const CHUNK_STAT_MODE_KEY = 'lp_footer_chunk_mode';
+const YOUTUBE_ORIGIN = 'https://www.youtube.com/*';
 
 const EMPTY_ADAPTER_STATE = {
   generation: 0,
@@ -85,6 +97,9 @@ class SidePanelController {
     this.paused = true;
     this.dragSlot = null;
     this.bookmarkFilterActive = false;
+    this.reflowNotice = null;
+    this.tabChunkEnabled = false;
+    this.tabAiSync = { enabled: false, enabledEpisodeKey: '' };
     this.chunkState = null;
     this.adapterState = EMPTY_ADAPTER_STATE;
     this.primaryIndex = -1;
@@ -107,6 +122,7 @@ class SidePanelController {
     this._lastPanelHotkeyCode = '';
     this._lastPanelHotkeyAt = 0;
     this._initialCheckDone = false;
+    this._youtubeGranted = false;
     this._detachPointerAutoBlur = null;
 
     this._bodyEl = document.getElementById('dlp-sp-body');
@@ -131,6 +147,11 @@ class SidePanelController {
     this._legacyNoticeEl = document.getElementById('dlp-legacy-notice');
     this._legacyNoticeText = document.getElementById('dlp-legacy-notice-text');
     this._legacyNoticeClose = document.getElementById('dlp-legacy-notice-close');
+    this._ytOptinBannerEl = document.getElementById('dlp-yt-optin-banner');
+    this._ytOptinBtn = document.getElementById('dlp-yt-optin-btn');
+    this._ytRefreshNoticeEl = document.getElementById('dlp-yt-refresh-notice');
+    this._ytRefreshNoticeText = document.getElementById('dlp-yt-refresh-notice-text');
+    this._ytRefreshNoticeClose = document.getElementById('dlp-yt-refresh-notice-close');
     this._tabButtons = Array.from(document.querySelectorAll('.dlp-tab-btn'));
 
     this._hotkeysProxy = {
@@ -169,6 +190,9 @@ class SidePanelController {
       },
       onUpdateRhythm: (patch) => {
         this.settings.updateRhythm(patch);
+      },
+      onUpdateSentenceReflow: (enabled) => {
+        this.settings.update({ sentenceReflow: Boolean(enabled) });
       },
       onToggleDragMode: async (slot) => {
         const res = await this._sendToActiveTab({ type: 'DLP_TOGGLE_DRAG', slot });
@@ -272,6 +296,11 @@ class SidePanelController {
       onReanalyzeEpisode: async () => {
         return this._sendToActiveTab({ type: 'DLP_REANALYZE_CURRENT_EPISODE' });
       },
+      onGetBackupStats: () => this._getBackupStats(),
+      onExportBackup: () => this._exportBackup(),
+      onImportBackup: (parsedJson) => this._importBackup(parsedJson),
+      onEnableYouTube: () => this._enableYouTubePermission(),
+      onDisableYouTube: () => this._disableYouTubePermission(),
     });
 
     this._panels = {
@@ -431,7 +460,7 @@ class SidePanelController {
       this._chunkStatBtn.addEventListener('click', () => {
         this._chunkStatMode = this._chunkStatMode === 'pct' ? 'count' : 'pct';
         this._saveChunkStatMode(this._chunkStatMode);
-        this._renderChunkStatsBadge(this.settings.get());
+        this._renderChunkStatsBadge(this._getEffectiveSettings());
       });
     }
 
@@ -439,6 +468,35 @@ class SidePanelController {
       this._legacyNoticeClose.addEventListener('click', () => {
         if (this._legacyNoticeEl) this._legacyNoticeEl.style.display = 'none';
         chrome.storage.local.remove(LEGACY_IMPORT_NOTICE_KEY).catch(() => {});
+      });
+    }
+
+    if (this._ytOptinBtn) {
+      this._ytOptinBtn.addEventListener('click', async () => {
+        this._ytOptinBtn.disabled = true;
+        try {
+          await this._enableYouTubePermission();
+        } finally {
+          this._ytOptinBtn.disabled = false;
+        }
+      });
+    }
+
+    if (this._ytRefreshNoticeClose) {
+      this._ytRefreshNoticeClose.addEventListener('click', () => {
+        if (this._ytRefreshNoticeEl) this._ytRefreshNoticeEl.style.display = 'none';
+      });
+    }
+
+    await this._refreshYouTubePermissionStatus();
+    if (chrome.permissions && chrome.permissions.onAdded) {
+      chrome.permissions.onAdded.addListener(() => {
+        this._refreshYouTubePermissionStatus().then(() => this._renderAll());
+      });
+    }
+    if (chrome.permissions && chrome.permissions.onRemoved) {
+      chrome.permissions.onRemoved.addListener(() => {
+        this._refreshYouTubePermissionStatus().then(() => this._renderAll());
       });
     }
 
@@ -462,7 +520,7 @@ class SidePanelController {
         const hasSavedForEpisode = Boolean(this.adapterState?.aiSync?.active);
         if (hasSavedForEpisode) {
           // Reuse already-saved per-episode AI sync offsets immediately (zero API call, zero popup!)
-          this.settings.updateAiSync({ enabled: true, enabledEpisodeKey: currentEpKey });
+          this._setAiSyncState({ enabled: true, enabledEpisodeKey: currentEpKey });
           return;
         }
         const apiKey = String(this.settings.get().aiSync?.apiKey || '').trim();
@@ -476,7 +534,7 @@ class SidePanelController {
           }
           return;
         }
-        this.settings.updateAiSync({ enabled: true, enabledEpisodeKey: currentEpKey });
+        this._setAiSyncState({ enabled: true, enabledEpisodeKey: currentEpKey });
         if (this.connected && this.playbackActive) {
           this._triggerAiAutoSync();
         }
@@ -485,7 +543,7 @@ class SidePanelController {
           this._stopSessionAudioStream(this.activeTabId);
           this._aiNeedsPermissionTabs.delete(this.activeTabId);
         }
-        this.settings.updateAiSync({ enabled: false, enabledEpisodeKey: '' });
+        this._setAiSyncState({ enabled: false, enabledEpisodeKey: '' });
       }
     });
 
@@ -493,7 +551,7 @@ class SidePanelController {
     if (this._chunkSwitch) {
       this._chunkSwitch.addEventListener('click', async () => {
         const next = this._chunkSwitch.getAttribute('aria-checked') !== 'true';
-        await this.settings.update({ chunkEnabled: next });
+        await this._setChunkEnabled(next);
       });
     }
 
@@ -580,6 +638,12 @@ class SidePanelController {
             break;
           }
         }
+        if (!matchedAction && this.activePlatform?.capabilities?.supportsSentenceReflow) {
+          const reflowHk = this.settings.get().sentenceReflowHotkey;
+          if (reflowHk && reflowHk.enabled && reflowHk.code === code) {
+            matchedAction = 'toggleSentenceReflow';
+          }
+        }
         if (!matchedAction) return;
 
         e.preventDefault();
@@ -587,7 +651,7 @@ class SidePanelController {
 
         const nowMs = Date.now();
         if (e.repeat) {
-          if (NON_REPEATABLE_ACTIONS.has(matchedAction)) return;
+          if (NON_REPEATABLE_ACTIONS.has(matchedAction) || matchedAction === 'toggleSentenceReflow') return;
           if (this._lastPanelHotkeyCode === code && nowMs - this._lastPanelHotkeyAt < REPEAT_THROTTLE_MS) {
             return;
           }
@@ -626,7 +690,7 @@ class SidePanelController {
 
     // Settings updates (from either this Side Panel or shortcut/content script)
     this.settings.subscribe(() => {
-      if (!this.settings.get().aiSync?.enabled && typeof this.activeTabId === 'number') {
+      if (!this._getEffectiveSettings().aiSync?.enabled && typeof this.activeTabId === 'number') {
         this._stopSessionAudioStream(this.activeTabId);
         this._aiNeedsPermissionTabs.delete(this.activeTabId);
       }
@@ -675,6 +739,10 @@ class SidePanelController {
         if (typeof message.bookmarkFilterActive === 'boolean') {
           this.bookmarkFilterActive = message.bookmarkFilterActive;
         }
+        if ('reflowNotice' in message) {
+          this.reflowNotice = message.reflowNotice || null;
+        }
+        this._applyIncomingTabAiModes(message);
         this._mergeIncomingChunkState(message);
         if (typeof message.pathname === 'string' && message.pathname) {
           this.currentPathname = message.pathname;
@@ -894,10 +962,20 @@ class SidePanelController {
     }
   }
 
+  _exitDragMode() {
+    if (!this.dragSlot) return;
+    this.dragSlot = null;
+    this._renderAll();
+    this._sendToActiveTab({ type: 'DLP_TOGGLE_DRAG', slot: null }).catch(() => {});
+  }
+
   _selectTab(tabId) {
     this.activeTabName = tabId;
     if (tabId !== 'hotkeys') {
       this.hotkeysTab.cancelRecording?.();
+    }
+    if (tabId !== 'settings' && this.dragSlot) {
+      this._exitDragMode();
     }
 
     for (const btn of this._tabButtons) {
@@ -911,6 +989,185 @@ class SidePanelController {
 
     if (tabId === 'subtitles' && !this.subtitlesTab.isFindOpen()) {
       this.subtitlesTab.scrollToActive('auto', this._lastCurrentTime);
+    } else if (tabId === 'api') {
+      this.apiTab.refreshBackupStats?.();
+    }
+  }
+
+  async _refreshYouTubePermissionStatus() {
+    try {
+      if (chrome.permissions && typeof chrome.permissions.contains === 'function') {
+        this._youtubeGranted = await chrome.permissions.contains({ origins: [YOUTUBE_ORIGIN] });
+        return this._youtubeGranted;
+      }
+      const res = await chrome.runtime.sendMessage({ type: 'LP_YOUTUBE_GET_STATUS' }).catch(() => null);
+      this._youtubeGranted = Boolean(res && res.granted);
+    } catch {
+      this._youtubeGranted = false;
+    }
+    return this._youtubeGranted;
+  }
+
+  _showYouTubeRefreshNotice(message) {
+    if (!this._ytRefreshNoticeEl || !this._ytRefreshNoticeText) return;
+    this._ytRefreshNoticeText.textContent = message;
+    this._ytRefreshNoticeEl.style.display = 'flex';
+  }
+
+  async _enableYouTubePermission() {
+    try {
+      if (!chrome.permissions || typeof chrome.permissions.request !== 'function') {
+        return { ok: false, error: 'Permissions API unavailable.' };
+      }
+      const granted = await chrome.permissions.request({ origins: [YOUTUBE_ORIGIN] });
+      if (!granted) {
+        this._youtubeGranted = false;
+        this._renderAll();
+        return { ok: false, declined: true };
+      }
+      this._youtubeGranted = true;
+      const res = await chrome.runtime
+        .sendMessage({ type: 'LP_YOUTUBE_ENABLE_AFTER_GRANT' })
+        .catch(() => null);
+
+      const injectedOpenTab = Boolean(res && ((res.injectedCount || 0) > 0 || (res.openTabsCount || 0) > 0));
+      let needsRefreshHint = Boolean(res && (res.failedCount > 0 || injectedOpenTab));
+
+      if (this.activePlatform?.id === 'youtube') {
+        // Give the freshly injected MAIN + ISOLATED scripts a brief moment to boot and read tracks
+        await new Promise((resolve) => setTimeout(resolve, 650));
+        await this._refreshFromActiveTab({ keepOnTransientFailure: true });
+        const hasTracks = Array.isArray(this.adapterState?.tracks) && this.adapterState.tracks.length > 0;
+        const onPlayback = this.activePlatform.isPlaybackRoute(this._extractRouteFromUrl(this.activeTabUrl));
+        if (!this.connected || (onPlayback && !hasTracks) || injectedOpenTab) {
+          needsRefreshHint = true;
+        }
+      }
+
+      if (needsRefreshHint) {
+        this._showYouTubeRefreshNotice(
+          t(
+            'ytRefreshNoticeText',
+            undefined,
+            'YouTube enabled! If captions do not load on this already-open tab, please refresh the page once.'
+          )
+        );
+      }
+
+      this._renderAll();
+      return {
+        ok: true,
+        granted: true,
+        needsRefreshHint,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: String(err && err.message ? err.message : err),
+      };
+    }
+  }
+
+  async _disableYouTubePermission() {
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'LP_YOUTUBE_DISABLE' }).catch(() => null);
+      await this._refreshYouTubePermissionStatus();
+      if (this._ytRefreshNoticeEl) this._ytRefreshNoticeEl.style.display = 'none';
+      this._renderAll();
+      return res || { ok: !this._youtubeGranted, granted: this._youtubeGranted };
+    } catch (err) {
+      return {
+        ok: false,
+        error: String(err && err.message ? err.message : err),
+      };
+    }
+  }
+
+  async _getBackupStats() {
+    try {
+      return await chrome.runtime.sendMessage({ type: 'LP_CHUNK_DB_STATS' });
+    } catch (err) {
+      return { ok: false, error: String(err && err.message ? err.message : err) };
+    }
+  }
+
+  async _exportBackup() {
+    try {
+      const [localData, dbResp] = await Promise.all([
+        chrome.storage.local.get([
+          SETTINGS_STORAGE_KEY,
+          BOOKMARKS_STORAGE_KEY,
+          AI_SYNC_CACHE_STORAGE_KEY,
+        ]),
+        chrome.runtime.sendMessage({ type: 'LP_CHUNK_DB_EXPORT' }).catch(() => null),
+      ]);
+      const chunkMap = dbResp && dbResp.ok && dbResp.map ? dbResp.map : {};
+      const appVersion = chrome.runtime.getManifest ? chrome.runtime.getManifest().version : '1.6.0';
+      const payload = buildBackupPayload({
+        appVersion,
+        settingsV2: localData?.[SETTINGS_STORAGE_KEY] || null,
+        bookmarks: localData?.[BOOKMARKS_STORAGE_KEY] || {},
+        aiSyncCache: localData?.[AI_SYNC_CACHE_STORAGE_KEY] || {},
+        chunkCache: chunkMap,
+      });
+
+      const filename = formatBackupFilename();
+      const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      return {
+        ok: true,
+        filename,
+        episodeCount: Object.keys(chunkMap).length,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: String(err && err.message ? err.message : err),
+      };
+    }
+  }
+
+  async _importBackup(parsedJson) {
+    const check = validateBackupPayload(parsedJson);
+    if (!check.ok) {
+      return { ok: false, error: check.error };
+    }
+
+    const res = await restoreBackupPayload(parsedJson, {
+      storageArea: chrome.storage.local,
+      mergeChunkMap: async (chunkMap) => {
+        const resp = await chrome.runtime.sendMessage({
+          type: 'LP_CHUNK_DB_MERGE',
+          chunkMap,
+        });
+        return resp && resp.ok ? resp : { episodesMerged: 0, cuesMerged: 0 };
+      },
+    });
+    if (!res.ok) return res;
+
+    await this.settings.load().catch(() => {});
+    this._starredEpisodeKey = '';
+    await this._sendToActiveTab({ type: 'DLP_RELOAD_CHUNK_CACHE' });
+    this._renderAll();
+    return res;
+  }
+
+  _extractRouteFromUrl(rawUrl) {
+    try {
+      const url = new URL(rawUrl || '');
+      return `${url.pathname || ''}${url.search || ''}`;
+    } catch {
+      return '';
     }
   }
 
@@ -949,6 +1206,10 @@ class SidePanelController {
       const [tab] = await chrome.tabs.query(query);
       if (tab && typeof tab.id === 'number') {
         const changedTab = tab.id !== this.activeTabId;
+        if (changedTab) {
+          this.tabChunkEnabled = false;
+          this.tabAiSync = { enabled: false, enabledEpisodeKey: '' };
+        }
         this.activeTabId = tab.id;
         this.activeTabUrl = tab.url || '';
         const platform = this._syncPlatform(this.activeTabUrl);
@@ -984,6 +1245,10 @@ class SidePanelController {
         return;
       }
       const changedTab = tab.id !== this.activeTabId;
+      if (changedTab) {
+        this.tabChunkEnabled = false;
+        this.tabAiSync = { enabled: false, enabledEpisodeKey: '' };
+      }
       this.activeTabId = tab.id;
       this.activeTabUrl = tab.url || '';
       this._syncPlatform(this.activeTabUrl);
@@ -1001,6 +1266,9 @@ class SidePanelController {
     this.currentEpisodeKey = '';
     this.dragSlot = null;
     this.bookmarkFilterActive = false;
+    this.reflowNotice = null;
+    this.tabChunkEnabled = false;
+    this.tabAiSync = { enabled: false, enabledEpisodeKey: '' };
     this.chunkState = null;
     this.adapterState = EMPTY_ADAPTER_STATE;
     this.primaryIndex = -1;
@@ -1050,6 +1318,10 @@ class SidePanelController {
     if (typeof res.bookmarkFilterActive === 'boolean') {
       this.bookmarkFilterActive = res.bookmarkFilterActive;
     }
+    if ('reflowNotice' in res) {
+      this.reflowNotice = res.reflowNotice || null;
+    }
+    this._applyIncomingTabAiModes(res);
     this._mergeIncomingChunkState(res);
     if (typeof res.pathname === 'string' && res.pathname) {
       this.currentPathname = res.pathname;
@@ -1152,14 +1424,11 @@ class SidePanelController {
         : extractEpisodeKey(this.currentPathname, pid);
       if (key) return key;
     }
-    try {
-      const url = new URL(this.activeTabUrl);
-      return this.activePlatform
-        ? this.activePlatform.buildNamespacedEpisodeKey(url.pathname)
-        : extractEpisodeKey(url.pathname, pid);
-    } catch {
-      return '';
-    }
+    const route = this._extractRouteFromUrl(this.activeTabUrl);
+    if (!route) return '';
+    return this.activePlatform
+      ? this.activePlatform.buildNamespacedEpisodeKey(route)
+      : extractEpisodeKey(route, pid);
   }
 
   _ensureEpisodeBookmarksLoaded() {
@@ -1225,16 +1494,70 @@ class SidePanelController {
 
   _currentPlaybackEpisodeKey() {
     if (!this.activePlatform) return '';
-    let pathname = this.currentPathname;
-    if (!pathname) {
-      try {
-        pathname = new URL(this.activeTabUrl).pathname;
-      } catch {
-        pathname = '';
-      }
-    }
+    const pathname = this.currentPathname || this._extractRouteFromUrl(this.activeTabUrl);
     if (!pathname || !this.activePlatform.isPlaybackRoute(pathname)) return '';
     return this.currentEpisodeKey || this.activePlatform.buildNamespacedEpisodeKey(pathname);
+  }
+
+  _isTabScopedAiModes() {
+    return Boolean(this.activePlatform?.capabilities?.tabScopedAiModes);
+  }
+
+  _getEffectiveSettings() {
+    const raw = this.settings.get();
+    if (!this._isTabScopedAiModes() || !raw) return raw;
+    return {
+      ...raw,
+      chunkEnabled: Boolean(this.tabChunkEnabled),
+      aiSync: {
+        ...(raw.aiSync || {}),
+        enabled: Boolean(this.tabAiSync?.enabled),
+        enabledEpisodeKey: String(this.tabAiSync?.enabledEpisodeKey || ''),
+      },
+    };
+  }
+
+  _applyIncomingTabAiModes(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    if (typeof payload.tabChunkEnabled === 'boolean') {
+      this.tabChunkEnabled = payload.tabChunkEnabled;
+    }
+    if (payload.tabAiSync && typeof payload.tabAiSync === 'object') {
+      const nextEnabled = Boolean(payload.tabAiSync.enabled);
+      this.tabAiSync = {
+        enabled: nextEnabled,
+        enabledEpisodeKey: nextEnabled ? String(payload.tabAiSync.enabledEpisodeKey || '') : '',
+      };
+      if (this._isTabScopedAiModes() && !nextEnabled && typeof this.activeTabId === 'number') {
+        this._stopSessionAudioStream(this.activeTabId);
+        this._aiNeedsPermissionTabs.delete(this.activeTabId);
+      }
+    }
+  }
+
+  _setChunkEnabled(next) {
+    const enabled = Boolean(next);
+    if (this._isTabScopedAiModes()) {
+      this.tabChunkEnabled = enabled;
+      this._renderAll();
+      return this._sendToActiveTab({ type: 'DLP_SET_TAB_CHUNK_ENABLED', enabled });
+    }
+    return this.settings.update({ chunkEnabled: enabled });
+  }
+
+  _setAiSyncState({ enabled, enabledEpisodeKey = '' }) {
+    const nextEnabled = Boolean(enabled);
+    const nextEpKey = nextEnabled ? String(enabledEpisodeKey || '') : '';
+    if (this._isTabScopedAiModes()) {
+      this.tabAiSync = { enabled: nextEnabled, enabledEpisodeKey: nextEpKey };
+      this._renderAll();
+      return this._sendToActiveTab({
+        type: 'DLP_SET_TAB_AI_SYNC',
+        enabled: nextEnabled,
+        enabledEpisodeKey: nextEpKey,
+      });
+    }
+    return this.settings.updateAiSync({ enabled: nextEnabled, enabledEpisodeKey: nextEpKey });
   }
 
   /**
@@ -1244,14 +1567,14 @@ class SidePanelController {
    */
   _reconcileAiSyncForCurrentRoute() {
     if (!this.connected || !this.activePlatform) return;
-    const aiCfg = this.settings.get().aiSync;
+    const aiCfg = this._getEffectiveSettings().aiSync;
     const currentEpKey = this._currentPlaybackEpisodeKey();
     if (!shouldResetAiSyncForEpisode(aiCfg, currentEpKey)) return;
     if (typeof this.activeTabId === 'number') {
       this._stopSessionAudioStream(this.activeTabId);
       this._aiNeedsPermissionTabs.delete(this.activeTabId);
     }
-    this.settings.updateAiSync({ enabled: false, enabledEpisodeKey: '' });
+    this._setAiSyncState({ enabled: false, enabledEpisodeKey: '' });
   }
 
   async _triggerAiAutoSync() {
@@ -1285,9 +1608,9 @@ class SidePanelController {
 
     const targetTabId = this.activeTabId;
     const currentEpKey = this._currentPlaybackEpisodeKey();
-    const aiCfg = this.settings.get().aiSync;
+    const aiCfg = this._getEffectiveSettings().aiSync;
     if (!aiCfg?.enabled || aiCfg.enabledEpisodeKey !== currentEpKey) {
-      this.settings.updateAiSync({ enabled: true, enabledEpisodeKey: currentEpKey });
+      this._setAiSyncState({ enabled: true, enabledEpisodeKey: currentEpKey });
     }
 
     // Reuse live session audio stream immediately if already granted for THIS tab (zero popup!)
@@ -1495,7 +1818,7 @@ class SidePanelController {
   _renderAll() {
     this._ensureEpisodeBookmarksLoaded();
 
-    const s = this.settings.get();
+    const s = this._getEffectiveSettings();
     const enabled = s.enabled !== false;
     const aiEnabled = Boolean(s.aiSync && s.aiSync.enabled);
     const chunkEnabled = Boolean(s.chunkEnabled);
@@ -1549,10 +1872,32 @@ class SidePanelController {
       this._chunkLabel.style.color = chunkEnabled ? 'var(--accent-bright)' : '';
     }
 
+    const isUngrantedYouTube = Boolean(
+      this.activePlatform && this.activePlatform.id === 'youtube' && !this._youtubeGranted
+    );
+    if (this._ytOptinBannerEl) {
+      this._ytOptinBannerEl.style.display = isUngrantedYouTube ? 'flex' : 'none';
+    }
+    if (
+      this._ytRefreshNoticeEl &&
+      this.connected &&
+      Array.isArray(this.adapterState?.tracks) &&
+      this.adapterState.tracks.length > 0
+    ) {
+      this._ytRefreshNoticeEl.style.display = 'none';
+    }
+
     // Footer status indicator (concise + single-line ellipsis + title sync)
     if (!this.activePlatform) {
       this._connDot.className = 'dlp-status-dot';
       this._connText.textContent = t('connNotSupported', undefined, 'Not a supported streaming page');
+    } else if (isUngrantedYouTube) {
+      this._connDot.className = 'dlp-status-dot';
+      this._connText.textContent = t(
+        'connYoutubeNotEnabled',
+        undefined,
+        'YouTube not enabled · Click Enable above'
+      );
     } else if (!this.connected) {
       this._connDot.className = 'dlp-status-dot is-loading';
       this._connText.textContent = t(
@@ -1614,6 +1959,7 @@ class SidePanelController {
       starredKeys: this._starredKeys,
       filterStarredOnly: this.bookmarkFilterActive,
       bookmarkFilterActive: this.bookmarkFilterActive,
+      reflowNotice: this.reflowNotice,
       chunkState: this.chunkState,
       platformDisplayName,
     });
@@ -1623,18 +1969,22 @@ class SidePanelController {
       this._lastCurrentTime
     );
 
+    const supportsSentenceReflow = Boolean(this.activePlatform?.capabilities?.supportsSentenceReflow);
+
     this.settingsTab.sync({
       settings: s,
       adapterState: this.adapterState,
       dragSlot: this.dragSlot,
+      supportsSentenceReflow,
     });
 
-    this.hotkeysTab.sync({ settings: s });
+    this.hotkeysTab.sync({ settings: s, supportsSentenceReflow });
     this.apiTab.sync({
       settings: s,
       adapterState: this.adapterState,
       chunkState: this.chunkState,
       platformDisplayName,
+      youtubeGranted: this._youtubeGranted,
     });
   }
 }

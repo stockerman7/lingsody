@@ -1449,5 +1449,185 @@
   },
   "errApiModelCompatHint": {
     "message": "Check for model ID typos, deprecation, or whether the model supports AI Sync (STT) / AI Chunk (text)."
+  },
+  "actionTitleYoutubeNotEnabled": {
+    "message": "Lingsody (YouTube): Click to open Side Panel and enable YouTube"
+  },
+  "ytOptinBannerText": {
+    "message": "Enable YouTube access to use dual subtitles & AI chunks on YouTube."
+  },
+  "ytRefreshDismissAria": {
+    "message": "Dismiss refresh notice"
+  },
+  "ytRefreshNoticeText": {
+    "message": "YouTube enabled! If captions do not load on this already-open tab, please refresh the page once."
+  },
+  "connYoutubeNotEnabled": {
+    "message": "YouTube not enabled · Click Enable above"
+  },
+  "settingsSubtabBackup": {
+    "message": "Backup"
+  },
+  "settingsSubtabBackupTitle": {
+    "message": "Backup, Restore & Platforms"
+  },
+  "backupCardTitle": {
+    "message": "Data Backup & Restore"
+  },
+  "backupStatsLoading": {
+    "message": "Checking saved chunks…"
+  },
+  "backupStatsSummary": {
+    "message": "Saved chunks: $1 episodes ($2 cues)"
+  },
+  "backupStatsEmpty": {
+    "message": "No saved chunk episodes yet"
+  },
+  "backupScopeNote": {
+    "message": "Includes styles, hotkeys, platform settings, provider/model names, bookmarks, AI sync offsets, and chunk cache. API keys are never exported and your local keys stay intact on restore."
+  },
+  "backupExportBtn": {
+    "message": "Export Backup"
+  },
+  "backupExportBusy": {
+    "message": "Exporting…"
+  },
+  "backupExportDone": {
+    "message": "Exported $1 ($2 chunk episodes)."
+  },
+  "backupExportFail": {
+    "message": "Failed to export backup."
+  },
+  "backupImportBtn": {
+    "message": "Import Backup"
+  },
+  "backupImportBusy": {
+    "message": "Importing…"
+  },
+  "backupImportInvalidJson": {
+    "message": "Invalid JSON file. Please choose a Lingsody backup file."
+  },
+  "backupImportDone": {
+    "message": "Restored! Merged $1 chunk episodes, $2 bookmark lists, and $3 AI sync offsets. (Local API keys preserved)"
+  },
+  "backupImportFail": {
+    "message": "Failed to restore backup file."
+  },
+  "platformsCardTitle": {
+    "message": "Supported Platforms"
+  },
+  "platformStatusActive": {
+    "message": "Active"
+  },
+  "platformStatusConnected": {
+    "message": "Connected"
+  },
+  "platformStatusNotConnected": {
+    "message": "Not connected"
+  },
+  "platformYoutubeEnableBtn": {
+    "message": "Enable YouTube"
+  },
+  "platformYoutubeDisableBtn": {
+    "message": "Disable"
+  },
+  "platformYoutubeEnabledMsg": {
+    "message": "YouTube enabled! Ready on youtube.com watch & live pages."
+  },
+  "platformYoutubeEnabledRefreshMsg": {
+    "message": "YouTube enabled! If captions do not appear on an already-open YouTube tab, please refresh that tab once."
+  },
+  "platformYoutubeDeclinedMsg": {
+    "message": "YouTube permission request was declined."
+  },
+  "platformYoutubeEnableFail": {
+    "message": "Could not enable YouTube access."
+  },
+  "platformYoutubeDisabledMsg": {
+    "message": "YouTube access disabled."
+  },
+  "platformYoutubeDisableFail": {
+    "message": "Could not disable YouTube access."
+  },
+  "backupTipSecurityTitle": {
+    "message": "API Key Security: "
+  },
+  "backupTipSecurityBody": {
+    "message": "Backup files exclude all API keys for safety while keeping your selected AI providers and model names. Restoring never overwrites locally saved API keys."
+  },
+  "backupTipStorageTitle": {
+    "message": "Local Unlimited Storage: "
+  },
+  "backupTipStorageBody": {
+    "message": "Chunk caches are stored locally in IndexedDB with no 10MB cap, and are removed if you uninstall the extension or Chrome. Export periodically to keep your study history safe."
+  },
+  "backupTipYoutubeTitle": {
+    "message": "YouTube Optional Access: "
+  },
+  "backupTipYoutubeBody": {
+    "message": "YouTube support uses Chrome optional permissions and only activates on youtube.com watch/live pages when enabled (Shorts excluded)."
+  },
+  "styleSentenceReflowLabel": {
+    "message": "Sentence Reflow (Auto)"
+  },
+  "styleSentenceReflowShort": {
+    "message": "Reflow"
+  },
+  "styleSentenceReflowTip": {
+    "message": "Sentence Reflow (Auto) · Shortcut S"
+  },
+  "styleSentenceReflowAria": {
+    "message": "Toggle YouTube auto-caption sentence reflow"
+  },
+  "hkGroupAutoCaption": {
+    "message": "Auto-Captions (YouTube)"
+  },
+  "hkToggleSentenceReflow": {
+    "message": "Sentence Reflow On/Off (Auto)"
+  },
+  "noticeSentenceReflowOn": {
+    "message": "Sentence Reflow ON · AI chunks & bookmarks are saved per mode"
+  },
+  "noticeSentenceReflowOnMultiHint": {
+    "message": "Sentence Reflow ON · Chunks & bookmarks saved per mode (Multi-line recommended)"
+  },
+  "noticeSentenceReflowWithChunkOn": {
+    "message": "Sentence Reflow + AI Chunk ON · Analyzing & saving chunks by sentence"
+  },
+  "noticeSentenceReflowWithChunkOnMultiHint": {
+    "message": "Sentence Reflow + AI Chunk ON · Analyzing by sentence (Multi-line recommended)"
+  },
+  "noticeSentenceReflowOff": {
+    "message": "Sentence Reflow OFF · Restored original YouTube caption units"
+  },
+  "noticeSentenceReflowManualOnly": {
+    "message": "Sentence Reflow applies to auto-generated ([Auto]) captions only"
+  },
+  "drawerReflowToggleAria": {
+    "message": "Toggle Sentence Reflow (Auto)"
+  },
+  "drawerReflowOnTitle": {
+    "message": "Sentence Reflow (Auto) ON (Click to turn off)"
+  },
+  "drawerReflowOffTitle": {
+    "message": "Sentence Reflow (Auto) OFF (Click to turn on)"
+  },
+  "reflowPromptTitle": {
+    "message": "Enable Sentence Reflow with AI Chunks?"
+  },
+  "reflowPromptBody": {
+    "message": "YouTube auto-captions ([Auto]) split lines mid-sentence. Turning on Sentence Reflow first analyzes and saves AI chunks in natural sentence units."
+  },
+  "reflowPromptEnable": {
+    "message": "Enable Sentence Reflow & Start"
+  },
+  "reflowPromptKeepOriginal": {
+    "message": "Keep Original Captions"
+  },
+  "reflowPromptDontAsk": {
+    "message": "Don't ask again — start directly with current mode"
+  },
+  "reflowPromptHint": {
+    "message": "You can toggle anytime via the control bar icon, Style > Primary, or shortcut S."
   }
 }

@@ -1130,6 +1130,7 @@ export class SubtitlesTab {
     starredKeys = null,
     currentTime = null,
     bookmarkFilterActive = null,
+    reflowNotice = null,
     chunkState = null,
     chunkProgress = null,
     chunkHighlights = null,
@@ -1336,6 +1337,19 @@ export class SubtitlesTab {
         signature: String(resolvedNotice.id || noticeText),
         autoDismissMs: Number(resolvedNotice.autoDismissMs || 0),
         expiresAt: Number(resolvedNotice.expiresAt || 0),
+      });
+    }
+
+    if (reflowNotice && reflowNotice.text) {
+      const variant = reflowNotice.variant || 'info';
+      activeNotices.push({
+        key: 'sentence-reflow-notice',
+        variant,
+        dotCls: variant === 'warn' ? 'is-est' : 'is-ok',
+        text: reflowNotice.text,
+        signature: String(reflowNotice.id || reflowNotice.text),
+        autoDismissMs: Number(reflowNotice.autoDismissMs || 5000),
+        expiresAt: Number(reflowNotice.expiresAt || 0),
       });
     }
 
