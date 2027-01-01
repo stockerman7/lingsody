@@ -1902,6 +1902,38 @@ html, body {
   background: rgba(var(--accent-rgb), 0.26);
 }
 
+.dlp-btn-danger {
+  background: var(--danger-soft);
+  border-color: rgba(var(--danger-rgb), 0.4);
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.dlp-btn-danger:hover {
+  background: rgba(var(--danger-rgb), 0.24);
+}
+
+.dlp-cache-confirm-box {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(var(--danger-rgb), 0.35);
+  background: var(--danger-soft);
+}
+
+.dlp-cache-confirm-box.is-visible {
+  display: flex;
+}
+
+.dlp-cache-confirm-text {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--danger);
+}
+
 .dlp-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;

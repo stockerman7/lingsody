@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 
 import {
   CHUNK_DB_MIGRATED_KEY,
+  CHUNK_DB_PRUNED_YT_ASR_KEY,
   createChunkDbController,
+  isObsoleteYouTubeAsrChunkKey,
   mergeCompactEpisodeEntries,
 } from '../../src/background/chunk-db.js';
 import {
@@ -457,4 +459,81 @@ test('v1.5.2 -> v1.6.0 upgrade preserves all settings, API keys, bookmarks, AI s
   assert.equal(serialized.includes('AIza_sync_gemini_456'), false);
   assert.equal(serialized.includes('sk-or-chunk-secret-789'), false);
   assert.equal(serialized.includes('AIza_chunk_gemini_111'), false);
+});
+
+test('isObsoleteYouTubeAsrChunkKey matches only YouTube raw *-asr keys and excludes en-asr-sent/manual/other OTTs', () => {
+  assert.equal(isObsoleteYouTubeAsrChunkKey('v4|youtube:vid12345678|en-asr'), true);
+  assert.equal(isObsoleteYouTubeAsrChunkKey('v4|youtube:vid12345678|en-us-asr'), true);
+  assert.equal(isObsoleteYouTubeAsrChunkKey('v4|youtube:vid12345678|en-asr-sent'), false);
+  assert.equal(isObsoleteYouTubeAsrChunkKey('v4|youtube:vid12345678|en'), false);
+  assert.equal(isObsoleteYouTubeAsrChunkKey('v4|disney:ep-1|en-asr'), false);
+  assert.equal(isObsoleteYouTubeAsrChunkKey('v4|netflix:812345|en'), false);
+  assert.equal(isObsoleteYouTubeAsrChunkKey(''), false);
+});
+
+test('pruneObsoleteYouTubeAsrEntries removes v1.6.0 YouTube *-asr keys once while preserving en-asr-sent, manual en, Disney+, and Netflix', async () => {
+  const storage = createMemoryStorage();
+  const memoryMap = new Map();
+  const db = createChunkDbController({ memoryMap, storageArea: storage });
+
+  const ytAsrKey = buildChunkCacheKey('youtube:vidPrune1', 'en-asr', 'youtube');
+  const ytUsAsrKey = buildChunkCacheKey('youtube:vidPrune2', 'en-us-asr', 'youtube');
+  const ytSentKey = buildChunkCacheKey('youtube:vidPrune1', 'en-asr-sent', 'youtube');
+  const ytManualKey = buildChunkCacheKey('youtube:vidPrune3', 'en', 'youtube');
+  const disneyKey = buildChunkCacheKey('disney:ep-keep', 'en', 'disney');
+  const netflixKey = buildChunkCacheKey('netflix:81234567', 'en', 'netflix');
+
+  const sampleEntry = (surface) =>
+    encodeCompactEpisodeEntry(
+      { [`1.0|2.0|${surface}`]: { source: 'ai', chunks: [{ surface, meaningEn: 'm', category: 'idiom_phrasal' }] } },
+      1700000000000
+    );
+
+  // Seed directly into memoryMap (simulating pre-existing v1.6.0 IndexedDB state before upgrade)
+  for (const [key, label] of [
+    [ytAsrKey, 'raw asr'],
+    [ytUsAsrKey, 'raw us asr'],
+    [ytSentKey, 'sent reflow'],
+    [ytManualKey, 'manual yt'],
+    [disneyKey, 'disney keep'],
+    [netflixKey, 'netflix keep'],
+  ]) {
+    memoryMap.set(key, {
+      key,
+      platformId: key.split('|')[1].split(':')[0],
+      updatedAt: 1700000000000,
+      entry: sampleEntry(label),
+    });
+  }
+
+  const first = await db.pruneObsoleteYouTubeAsrEntries();
+  assert.equal(first.pruned, true);
+  assert.equal(first.count, 2);
+  assert.equal(storage.store[CHUNK_DB_PRUNED_YT_ASR_KEY], true);
+
+  // Obsolete raw *-asr keys deleted; everything else untouched
+  assert.equal(memoryMap.has(ytAsrKey), false);
+  assert.equal(memoryMap.has(ytUsAsrKey), false);
+  assert.equal(memoryMap.has(ytSentKey), true);
+  assert.equal(memoryMap.has(ytManualKey), true);
+  assert.equal(memoryMap.has(disneyKey), true);
+  assert.equal(memoryMap.has(netflixKey), true);
+
+  // Subsequent run is an idempotent no-op
+  const second = await db.pruneObsoleteYouTubeAsrEntries();
+  assert.equal(second.alreadyPruned, true);
+  assert.equal(second.count, 0);
+});
+
+test('pruneObsoleteYouTubeAsrEntries does NOT commit prune flag when DB read/delete fails', async () => {
+  const storage = createMemoryStorage();
+  const db = createChunkDbController({
+    storageArea: storage,
+    openDb: async () => {
+      throw new Error('IndexedDB unavailable');
+    },
+  });
+
+  await assert.rejects(() => db.pruneObsoleteYouTubeAsrEntries(), /IndexedDB unavailable/);
+  assert.equal(storage.store[CHUNK_DB_PRUNED_YT_ASR_KEY], undefined);
 });

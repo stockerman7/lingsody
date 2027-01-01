@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — Lingsody
 
-> Last Updated: 2027-01-01 (`v1.6.0` Release, Unified Disney+ & Netflix + Opt-In YouTube)
+> Last Updated: 2027-01-02 (`v1.6.1` Release, Unified Disney+ & Netflix + Opt-In YouTube)
 
 ## Store Listing
 
@@ -8,27 +8,27 @@
 `Lingsody — AI Chunk + Dual Subtitles Language Player` (unified across `_locales/en` and `_locales/ko`)
 
 **Short Description** [REQUIRED]
-- English (`_locales/en`, 110 / 132 chars):
-  `Where language becomes rhythm. Master real-world English through AI Chunks, prosody pulse, and dual subtitles.`
-- Korean (`_locales/ko`, 58 / 132 chars):
-  `언어의 본질은 소리와 리듬입니다. AI 청크와 운율(Prosody) 시각화로 영상 속 살아있는 영어를 익히세요.`
+- English (`_locales/en`, 126 / 132 chars):
+  `Dual subtitles, AI Chunk hover dictionary, 1-click replay, bookmarks, AI sync & prosody rhythm for Disney+, Netflix & YouTube.`
+- Korean (`_locales/ko`, 100 / 132 chars):
+  `디즈니+·넷플릭스·유튜브 이중 자막, 청크 호버 사전, 자막 클릭 1회 재생, 북마크·AI 싱크·리듬 시각화로 영어 공부와 쉐도잉을 돕는 언어 학습 플레이어 Lingsody입니다.`
 
 **Detailed Description (English — `en` Locale)** [REQUIRED]
 Turn Disney+, Netflix, and YouTube (opt-in) into a language-learning and shadowing player with dual subtitles, English AI Chunk hover lookup, spoken rhythm visualization, a synced Side Panel transcript, bookmarks, unlimited local IndexedDB chunk storage, JSON backup/restore, and optional AI auto-sync.
 
 What's New:
+- v1.6.1: Unified YouTube auto-caption AI Chunking onto Sentence Reflow (`en-asr-sent`, auto-enabling Reflow with Chunk and removing the extra prompt), reset AI Chunk & Sentence Reflow to OFF on every new YouTube video/tab, isolated YouTube's 16 hotkeys from Disney+/Netflix, restored native `Shift` shortcuts (`Shift+,/.`, `Shift+/`, `Shift+N`), added an inline confirmation guard to `Reset All Cache`, and added one-shot cleanup of obsolete v1.6.0 raw-ASR chunk cache.
 - v1.6.0: Added opt-in YouTube support (standard & live videos, Shorts excluded) with native player controls, auto-caption Sentence Reflow (`S`), YouTube-isolated styles, and per-tab AI OFF defaults; expanded chunk cache to unlimited local IndexedDB storage with safe JSON Backup & Restore (`API > Backup`, API keys excluded); enabled subtitle hover auto-pause even with AI Chunk OFF.
 - v1.5.2: Separated AI Chunk auto-analysis, rewatch cache prompt, and transcript secondary subtitle toggles per platform.
-- v1.5.1: Added Custom Model ID validation and compatibility hints in `API`.
 
 Key Features:
 - Dual Subtitles (Disney+, Netflix & Opt-In YouTube): Combine any two subtitle languages with customizable size, color, weight, shadow, background, balanced multi-line wrapping, and drag-to-position. Per-platform ON/OFF and learning settings stay isolated across tabs, and YouTube keeps its own subtitle styles and `Aa` transcript size separate from Disney+/Netflix.
-- YouTube Auto-Caption Sentence Reflow (`S`, Default OFF): Optional word-timestamp sentence regrouping for YouTube `[Auto]` captions (handling abbreviations, `>>` speaker changes, and silence pauses) with instant zero-network toggling and isolated chunk cache keys.
+- YouTube Auto-Caption Sentence Reflow (`S`, Default OFF): Optional word-timestamp sentence regrouping for YouTube `[Auto]` captions (handling abbreviations, `>>` speaker changes, and silence pauses) with instant zero-network toggling. AI Chunking on `[Auto]` captions runs exclusively on Sentence Reflow (`en-asr-sent`): turning AI Chunk ON automatically enables Sentence Reflow, turning Sentence Reflow OFF turns AI Chunk OFF, and both reset to OFF on every new video or tab.
 - Unlimited Local IndexedDB Cache & JSON Backup (`API > Backup`): Store unlimited AI Chunk study history locally with zero 10MB cap, and export/merge settings, provider/model names, bookmarks, AI sync offsets, and chunk caches safely without ever exporting API keys.
 - AI Chunk Hover Dictionary & 1× Line Replay: Highlights key phrasal verbs, idioms, and spoken expressions (with local cache and offline fallback). Hover to auto-pause and view concise English meanings + Google search, or click a line to replay once. Supports Google Gemini (default free tier), OpenAI, Anthropic Claude, and OpenRouter. *(English primary subtitles; secondary supports all languages.)*
 - English Prosody Rhythm (`N`): Highlights stressed spoken words with smooth, zero-reflow micro-pulses synced to playback speed when both spoken audio and primary subtitles are English.
 - Side Panel Transcript & Bookmarks: Synced cue list with `Aa` sizing, search (`Cmd/Ctrl+F`), click-to-seek, and starred clip shadowing (`B` / `V`).
-- Custom Hotkeys & Optional AI Auto-Sync: IME-independent shortcuts (`Hotkeys` tab, global `Alt+Shift+L` / `Alt+Shift+S`), manual sync (`0.10s`/`0.01s`), and optional `0.01s` AI Auto-Sync via Google Gemini, OpenAI Whisper, or Groq Whisper Turbo.
+- Custom Hotkeys & Optional AI Auto-Sync: IME-independent shortcuts (`Hotkeys` tab, global `Alt+Shift+L` / `Alt+Shift+S`), saved independently on YouTube while Disney+/Netflix stay shared; native `Shift` shortcuts (`Shift+,/.`, `Shift+/`, `Shift+N`) pass through untouched. Also includes manual sync (`0.10s`/`0.01s`) and optional `0.01s` AI Auto-Sync via Google Gemini, OpenAI Whisper, or Groq Whisper Turbo.
 
 How to Use:
 1. Play any video on Disney+ or Netflix—or click the Lingsody icon on YouTube to enable optional YouTube access once.
@@ -45,18 +45,18 @@ Guide & Privacy:
 Disney+ · Netflix · YouTube(선택 활성화)를 이중 자막, AI 영어 청크 호버 사전, 영어 리듬 시각화, 실시간 사이드 패널 대본, 북마크 쉐도잉, 무제한 로컬 IndexedDB 캐시, JSON 백업·복원, 선택형 AI 자동 싱크를 갖춘 언어 학습 플레이어로 바꿔 주는 확장 프로그램입니다.
 
 최근 업데이트:
+- v1.6.1: YouTube 자동 자막 AI 청크를 `문장 정리`(`en-asr-sent`) 단일 모드로 일원화(청크 ON 시 문장 정리 자동 연동, 별도 확인 팝업 제거), YouTube 새 탭·다음 영상·재생목록 이동마다 청크·문장 정리 기본 OFF 리셋, YouTube 단축키 16개 독립 저장 및 `Shift` 조합 단축키(`Shift+,/.`, `Shift+/`, `Shift+N`) 복구, `전체 캐시 초기화` 확인창 추가 및 구 `v1.6.0` 원본 ASR 청크 1회성 자동 정리.
 - v1.6.0: YouTube 선택형 지원 추가(일반·라이브 영상, Shorts 제외) — 플레이어 하단 컨트롤 바 통합, 자동 자막 `문장 정리`(단축키 `S`), YouTube 독립 스타일 및 새 탭 AI 기본 OFF 지원; 청크 캐시 무제한 로컬 저장(IndexedDB) 확장 및 안전한 JSON 백업·복원(`API > 백업`, API 키 제외) 추가; AI 청크 OFF에서도 자막 호버 일시정지 지원.
 - v1.5.2: 청크 자동 분석, 재시청 캐시 확인, 대본 보조 자막 표시 옵션을 플랫폼별로 독립 분리.
-- v1.5.1: `[API]` 직접 입력 모델 ID 호환성 검증 및 안내 보강.
 
 주요 기능:
 - Disney+ · Netflix · YouTube(선택 활성) 통합 이중 자막: 원하는 두 언어 자막을 동시 표시하고 스타일·균형 줄바꿈·위치를 자유롭게 조절합니다. 플랫폼별 ON/OFF와 학습 설정이 독립 유지되며, YouTube는 자막 스타일과 `Aa` 대본 크기도 별도 저장됩니다.
-- YouTube 자동 자막 문장 정리 (`S`, 기본 OFF): 단어 타임스탬프 기반으로 끊긴 자동 자막을 자연스러운 문장 단위로 정리하며, 네트워크 재요청 없이 즉시 전환하고 청크 캐시를 분리 보관합니다.
+- YouTube 자동 자막 문장 정리 (`S`, 기본 OFF): 단어 타임스탬프 기반으로 끊긴 자동 자막을 자연스러운 문장 단위로 정리하며 네트워크 재요청 없이 즉시 전환합니다. `[Auto]` 자막의 AI 청크는 `문장 정리`(`en-asr-sent`) 단일 모드로만 동작(청크 ON 시 문장 정리 자동 ON, 문장 정리 OFF 시 청크 함께 OFF)하며 새 영상·새 탭마다 모두 OFF로 초기화됩니다.
 - 무제한 로컬 IndexedDB 캐시 & JSON 백업(`[API] > [백업]`): 10MB 제한 없이 학습한 청크 캐시를 기기에 보관하며, API 키를 제외한 모든 설정·모델명·북마크·싱크·청크 캐시를 안전하게 내보내고 비파괴 병합 복원합니다.
 - AI 청크 호버 사전 & 클릭 1회 재생: 핵심 구동사·관용구·구어 표현에 밑줄을 표시하며(로컬 캐시·오프라인 사전 내장), 호버 시 자동 일시정지 후 영문 뜻과 Google 검색을 제공합니다. Google Gemini(기본 무료 티어), OpenAI, Anthropic Claude, OpenRouter를 지원하며 주 자막 클릭 시 해당 대사만 1회 재생합니다. *(영어 주 자막 전용, 보조 자막 전 언어 지원)*
 - 영어 리듬(Prosody) 시각화 (`N`): 영어 음성과 영어 주 자막이 함께 재생될 때 발화 강세 단어를 재생 속도에 맞춰 흔들림 없이 강조합니다.
 - 사이드 패널 대본 & 북마크: 글자 크기(`Aa`), 검색(`Cmd/Ctrl+F`), 클릭 이동, 별표 북마크(`B`) 및 연속 구간 쉐도잉(`V`)을 지원합니다.
-- 한/영 무관 단축키 & 선택형 AI 자동 싱크: `[단축키]` 커스터마이징(전역 `Alt+Shift+L` / `Alt+Shift+S`), 수동 싱크(`0.10s`/`0.01s`), Google Gemini·OpenAI Whisper·Groq Whisper 기반 AI 자동 싱크를 지원합니다.
+- 한/영 무관 단축키 & 선택형 AI 자동 싱크: `[단축키]` 커스터마이징(전역 `Alt+Shift+L` / `Alt+Shift+S`)을 지원하며 YouTube 단축키는 Disney+·Netflix와 독립 저장됩니다. `Shift` 조합(`Shift+,/.`, `Shift+/`, `Shift+N`)은 그대로 통과하며, 수동 싱크(`0.10s`/`0.01s`) 및 Google Gemini·OpenAI Whisper·Groq Whisper 기반 AI 자동 싱크를 지원합니다.
 
 사용 방법:
 1. Disney+ 또는 Netflix에서 영상을 재생하거나, YouTube에서 Lingsody 아이콘을 눌러 1회 권한을 활성화합니다.
@@ -91,7 +91,7 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 
 ## Permissions Justification
 
-> **Status Guide (`v1.6.0`)**: Unified Lingsody Chrome Web Store submission covering Disney+, Netflix, and opt-in YouTube (`optional_host_permissions` + `scripting`). Static `host_permissions` are unchanged from `v1.5.2` (zero re-consent disable risk for existing users).
+> **Status Guide (`v1.6.1`)**: Unified Lingsody Chrome Web Store submission covering Disney+, Netflix, and opt-in YouTube (`optional_host_permissions` + `scripting`). Static `host_permissions` are unchanged from `v1.5.2` (zero re-consent disable risk for existing users).
 
 | Permission                                    | Type                      | Status             | Justification (Copy directly into CWS Privacy tab)                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | :-------------------------------------------- | :------------------------ | :----------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -165,7 +165,8 @@ Korean (한국어) — English (`en`) & Korean (`ko`) listings both provided abo
 
 | Version | Date | Changes | Status |
 | :--- | :--- | :--- | :--- |
-| 1.6.0 | 2027-01-01 | Opt-in YouTube support (`/watch`, `/live/`, excluding `/shorts/`) via `optional_host_permissions` + `scripting` with 3-button native control-bar integration (`Settings`, `AI Chunk`, `Sentence Reflow`), Coral Red theme, per-tab AI Sync/AI Chunk OFF-by-default isolation, isolated YouTube display styles & `Aa` list size, automatic duplicate-secondary disable, and YouTube Auto-Caption `Sentence Reflow` (`Primary` header, control bar, `S` hotkey, midpoint balanced clause split, fresh-chunk prompt modal, `en-asr`/`en-asr-sent` cache isolation); unlimited extension-origin IndexedDB chunk cache with one-shot migration; Allow-List JSON Backup & non-destructive Restore (`API > Backup`, API keys excluded); always-on hover auto-pause (even with Chunk OFF), wider balanced 2-line wrap, auto-exit drag mode on tab switch, Bookmark Filter finished-clip highlight pin, and root-anchored OFF toolbar icons; 513/513 EN/KO i18n keys and 175/175 unit tests passing. | Ready to Upload |
+| 1.6.1 | 2027-01-02 | Unified YouTube auto-caption (`[Auto]`) AI Chunking exclusively onto Sentence Reflow (`en-asr-sent`) — removed the separate Sentence Reflow prompt modal and `autoReflowOnChunk` checkbox, auto-enables Sentence Reflow when turning AI Chunk ON, disables AI Chunk when turning Sentence Reflow OFF (leaving Reflow ON when turning only Chunk OFF); isolated `sentenceReflow` per tab and reset both AI Chunk and Sentence Reflow to OFF on every new YouTube video/tab/playlist/non-playback route; isolated YouTube's 16 customizable hotkeys (`capabilities.isolatedHotkeys: true`) under `platforms.youtube.hotkeys` while Disney+/Netflix stay shared; passed through `Shift` key combinations (`Shift+,/.`, `Shift+/`, `Shift+N`) to preserve native YouTube shortcuts; added an inline confirmation guard to `Reset All Cache` (`API > AI Chunk`); added idempotent one-shot cleanup (`lp_chunk_db_pruned_yt_asr_v1`) pruning obsolete v1.6.0 YouTube raw `*-asr` chunk records while keeping `*-asr-sent`, manual `en`, Disney+, and Netflix intact; 504/504 EN/KO i18n keys and 186/186 unit tests passing. | Ready to Upload |
+| 1.6.0 | 2027-01-01 | Opt-in YouTube support (`/watch`, `/live/`, excluding `/shorts/`) via `optional_host_permissions` + `scripting` with 3-button native control-bar integration (`Settings`, `AI Chunk`, `Sentence Reflow`), Coral Red theme, per-tab AI Sync/AI Chunk OFF-by-default isolation, isolated YouTube display styles & `Aa` list size, automatic duplicate-secondary disable, and YouTube Auto-Caption `Sentence Reflow` (`Primary` header, control bar, `S` hotkey, midpoint balanced clause split, fresh-chunk prompt modal, `en-asr`/`en-asr-sent` cache isolation); unlimited extension-origin IndexedDB chunk cache with one-shot migration; Allow-List JSON Backup & non-destructive Restore (`API > Backup`, API keys excluded); always-on hover auto-pause (even with Chunk OFF), wider balanced 2-line wrap, auto-exit drag mode on tab switch, Bookmark Filter finished-clip highlight pin, and root-anchored OFF toolbar icons; 506/506 EN/KO i18n keys and 178/178 unit tests passing. | Uploaded (Pending Publish) |
 | 1.5.2 | 2026-12-31 | Moved `autoPreprocess` (Auto-analyze new chunks), `promptOnCachedEpisode` (Ask before reusing cached chunks), and `showSecondaryInList` (Show secondary subtitles in transcript) from `lp_settings_v2.shared` into per-platform `platforms[id]` buckets with seamless legacy fallback and v1 migration alignment; 453/453 EN/KO i18n keys and 145/145 unit tests passing. | Published |
 | 1.5.1 | 2026-12-30 | 3-stage Custom Model ID validation (`assessCustomModelCompatibility()` in `src/core/ai-providers.js`): blocks malformed slugs/URLs (`is-error`), surfaces non-blocking yellow role warnings (`is-warn`, save allowed) when STT vs. text models appear mismatched (including honest Sync test warnings and OpenRouter `provider/model` hints), distinguishes STT vs. text custom model field descriptions, and appends model compatibility hints on 404 & model-related 400 API errors; 453/453 EN/KO i18n keys and 144/144 unit tests passing. | Published |
 | 1.5.0 | 2026-12-29 | Multi-provider AI Sync (`Google Gemini` default free tier, `OpenAI Whisper`, `Groq Whisper Turbo`) and AI Chunk (`Google Gemini` default free tier, `OpenAI`, `Anthropic Claude`, `OpenRouter`) with per-provider key retention (`providerConfigs`), custom model ID escape hatch, inline zero-CLS key copy button, and `optional_host_permissions` runtime requests; gated English Prosody Rhythm to require both English audio and English primary subtitles across Disney+ and Netflix; hardened legacy Disney+ Gemini key migration into `providerConfigs.gemini`; 445/445 EN/KO i18n keys and 142/142 unit tests passing. | Published |

@@ -205,6 +205,7 @@ test('Platform capabilities accurately distinguish Disney+ HLS vs Netflix Cadmiu
   assert.equal(disney.capabilities.pausedSeekSafetyOffsetSec, 0.06);
   assert.ok(!disney.capabilities.tabScopedAiModes);
   assert.ok(!disney.capabilities.supportsSentenceReflow);
+  assert.ok(!disney.capabilities.isolatedHotkeys);
 
   assert.equal(netflix.capabilities.progressiveSegments, false);
   assert.equal(netflix.capabilities.lazyTrackUrls, true);
@@ -213,11 +214,13 @@ test('Platform capabilities accurately distinguish Disney+ HLS vs Netflix Cadmiu
   assert.equal(netflix.capabilities.pausedSeekSafetyOffsetSec, 0.06);
   assert.ok(!netflix.capabilities.tabScopedAiModes);
   assert.ok(!netflix.capabilities.supportsSentenceReflow);
+  assert.ok(!netflix.capabilities.isolatedHotkeys);
 
   assert.equal(youtube.capabilities.progressiveSegments, false);
   assert.equal(youtube.capabilities.lazyTrackUrls, false);
   assert.equal(youtube.capabilities.seekHonorsResume, true);
   assert.equal(youtube.capabilities.isolatedDisplayStyle, true);
+  assert.equal(youtube.capabilities.isolatedHotkeys, true);
   assert.equal(youtube.capabilities.supportsSentenceReflow, true);
   assert.equal(youtube.capabilities.tabScopedAiModes, true);
 });

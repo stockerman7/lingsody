@@ -4,7 +4,7 @@
         "description": "한국어 크롬 및 크롬 웹 스토어에 표시되는 확장 프로그램 이름."
     },
     "extDescription": {
-        "message": "언어의 본질은 소리와 리듬입니다. AI 청크와 운율(Prosody) 시각화로 영상 속 살아있는 영어를 익히세요.",
+        "message": "디즈니+·넷플릭스·유튜브 이중 자막, 청크 호버 사전, 자막 클릭 1회 재생, 북마크·AI 싱크·리듬 시각화로 영어 공부와 쉐도잉을 돕는 언어 학습 플레이어 Lingsody입니다.",
         "description": "한국어 크롬 웹 스토어 요약 설명 (132자 이하)."
     },
     "actionTitle": {
@@ -657,6 +657,15 @@
     },
     "apiClearCacheBtn": {
         "message": "전체 캐시 초기화"
+    },
+    "apiClearCacheConfirmText": {
+        "message": "모든 플랫폼의 저장된 청크 캐시를 삭제할까요? (북마크·AI 싱크·API 키·설정은 유지됩니다)"
+    },
+    "apiClearCacheConfirmYes": {
+        "message": "전체 삭제"
+    },
+    "apiClearCacheConfirmCancel": {
+        "message": "취소"
     },
     "apiClearCacheBusy": {
         "message": "초기화 중…"
@@ -1576,6 +1585,9 @@
     "noticeSentenceReflowWithChunkOnMultiHint": {
         "message": "문장 정리 + AI 청크 ON · 문장 단위로 청크 분석 시작 (여러 줄 모드 권장)"
     },
+    "noticeSentenceReflowOffWithChunk": {
+        "message": "문장 정리 OFF · 자동 자막 AI 청크도 함께 종료됩니다"
+    },
     "noticeSentenceReflowOff": {
         "message": "문장 정리 OFF · YouTube 원본 자막 단위로 복귀했습니다"
     },
@@ -1590,23 +1602,5 @@
     },
     "drawerReflowOffTitle": {
         "message": "문장 정리 (자동 자막) OFF (클릭하여 켜기)"
-    },
-    "reflowPromptTitle": {
-        "message": "문장 정리와 함께 AI 청크를 시작할까요?"
-    },
-    "reflowPromptBody": {
-        "message": "유튜브 자동 자막([Auto])은 문장이 짧게 끊겨 있습니다. '문장 정리'를 먼저 켜면 자연스러운 문장 단위로 청크를 분석·저장합니다."
-    },
-    "reflowPromptEnable": {
-        "message": "문장 정리 켜고 청크 시작"
-    },
-    "reflowPromptKeepOriginal": {
-        "message": "원래 자막 그대로 시작"
-    },
-    "reflowPromptDontAsk": {
-        "message": "다시 묻지 않기 (현재 설정 그대로 바로 시작)"
-    },
-    "reflowPromptHint": {
-        "message": "언제든 컨트롤 바 아이콘, 스타일 > 주 자막, 또는 단축키 S로 전환할 수 있습니다."
     }
 }

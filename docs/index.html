@@ -14,7 +14,7 @@
       <a class="brand" href="./">
         <img class="brand-icon" src="assets/icon-128.png" alt="Lingsody" />
         <span>Lingsody</span>
-        <span class="version-pill">v1.6.0</span>
+        <span class="version-pill">v1.6.1</span>
       </a>
       <nav class="header-nav" aria-label="Primary navigation">
         <a href="#platforms">Platforms</a>
@@ -199,15 +199,15 @@
           <img src="assets/en/guide-08-youtube-and-reflow.png" alt="YouTube native control bar integration and auto-caption sentence reflow" />
         </div>
         <div class="step-body">
-          <span class="step-label">Step 8 · YouTube Experience (v1.6.0)</span>
+          <span class="step-label">Step 8 · YouTube Experience (v1.6.1)</span>
           <h2>YouTube Native Controls &amp; Auto-Caption Sentence Reflow</h2>
           <p class="step-summary">Enable YouTube anytime in one click for standard videos and live streams (Shorts excluded), pairing the full Lingsody engine with YouTube-specific ergonomics.</p>
           <ol class="callout-list">
             <li><span class="badge-num">1</span><div><strong>3 Native Bottom Control Bar Buttons</strong> — Instead of top-right floating icons, <code>Settings</code>, <code>AI Chunk</code>, and <code>Sentence Reflow</code> sit right inside YouTube's bottom player control bar with matching hover effects and alignment.</div></li>
             <li><span class="badge-num">2</span><div><strong>Frame-Pinned Balanced 2-Line Reflow</strong> — Subtitles and notices stay strictly inside the video frame across Default, Theater, Fullscreen, and scroll; long auto-generated (<code>[Auto]</code>) sentences split naturally at commas and conjunctions into crisp 1–2 line captions.</div></li>
-            <li><span class="badge-num">3</span><div><strong>Per-Tab AI Sync &amp; AI Chunk OFF Safeguard</strong> — Every newly opened YouTube tab starts with both <code>AI Sync</code> and <code>AI Chunk</code> OFF to prevent runaway API usage across multiple tabs—without turning off any already-active YouTube study tab.</div></li>
-            <li><span class="badge-num">4</span><div><strong><code>Primary</code> Header Reflow Toggle &amp; Fresh-Chunk Prompt</strong> — Toggle <code>Reflow</code> right beside <code>Hide subtitles</code>, via the control bar icon, or shortcut <kbd>S</kbd> instantly; turning AI Chunk on for a fresh <code>[Auto]</code> video asks whether to enable Sentence Reflow first.</div></li>
-            <li><span class="badge-num">5</span><div><strong>YouTube-Isolated Styles &amp; Mode-Separated Caches</strong> — Subtitle styling and <code>Aa</code> list size save independently from Disney+/Netflix, while manual captions, raw auto-captions, and Sentence Reflow caches stay stored separately.</div></li>
+            <li><span class="badge-num">3</span><div><strong>Per-Video &amp; Per-Tab AI OFF Safeguard</strong> — Every new YouTube tab, clicked video, playlist advance, or non-playback return resets <code>AI Sync</code>, <code>AI Chunk</code>, and <code>Sentence Reflow</code> to OFF to prevent accidental API usage—without turning off any already-active YouTube study tab.</div></li>
+            <li><span class="badge-num">4</span><div><strong>Unified <code>en-asr-sent</code> AI Chunking &amp; Reflow Toggle</strong> — Toggle <code>Reflow</code> right beside <code>Hide subtitles</code>, via the control bar icon, or shortcut <kbd>S</kbd>. Turning AI Chunk ON for an <code>[Auto]</code> video automatically enables Sentence Reflow (and turning Reflow OFF turns AI Chunk OFF), keeping auto-caption caches unified with zero extra prompt modal.</div></li>
+            <li><span class="badge-num">5</span><div><strong>YouTube-Isolated Styles &amp; Hotkeys</strong> — Subtitle styling, <code>Aa</code> list size, and all 16 customizable hotkeys save independently from Disney+/Netflix, while native <code>Shift</code> shortcuts (<code>Shift+,/.</code>, <code>Shift+/</code>, <code>Shift+N</code>) pass through cleanly.</div></li>
           </ol>
         </div>
       </section>
@@ -217,7 +217,7 @@
     <section class="compare-section" id="platforms">
       <div class="compare-head">
         <div>
-          <span class="step-label">Platform Comparison · v1.6.0</span>
+          <span class="step-label">Platform Comparison · v1.6.1</span>
           <h2>Disney+ · Netflix vs. YouTube — Shared Core &amp; Differences</h2>
         </div>
         <p>The entire Lingsody learning engine is 100% shared, with targeted enhancements tailored for YouTube</p>
@@ -228,7 +228,7 @@
             <tr>
               <th>Feature</th>
               <th>Disney+ · Netflix (Built-In OTT)</th>
-              <th>YouTube (v1.6.0 Opt-In)</th>
+              <th>YouTube (v1.6.1 Opt-In)</th>
             </tr>
           </thead>
           <tbody>
@@ -255,17 +255,17 @@
             <tr>
               <td>Auto-Caption Reflow</td>
               <td>Official curated subtitle tracks only (no reflow needed)</td>
-              <td><span class="cmp-tag is-yt">YouTube Only</span><code>Sentence Reflow</code> for <code>[Auto]</code> captions (control bar · <code>Primary</code> header · <kbd>S</kbd>), balanced long-sentence splitting, fresh-chunk prompt, separate caches per mode</td>
+              <td><span class="cmp-tag is-yt">YouTube Only</span><code>Sentence Reflow</code> for <code>[Auto]</code> captions (control bar · <code>Primary</code> header · <kbd>S</kbd>), balanced long-sentence splitting; AI Chunking runs exclusively in Sentence Reflow mode (<code>en-asr-sent</code>)</td>
             </tr>
             <tr>
-              <td>AI Sync &amp; Chunk Defaults</td>
+              <td>AI Sync, Chunk &amp; Reflow Defaults</td>
               <td>Persisted per platform (AI Sync auto-resets OFF on next episode)</td>
-              <td><span class="cmp-tag is-yt">Tab-Scoped</span><strong>Every new YouTube tab starts with AI Sync &amp; AI Chunk OFF</strong> to prevent accidental multi-tab API usage, without disturbing active tabs</td>
+              <td><span class="cmp-tag is-yt">Tab &amp; Video</span><strong>Every new YouTube tab and new video starts with AI Sync, AI Chunk &amp; Sentence Reflow OFF</strong> to prevent accidental API usage, without disturbing active tabs</td>
             </tr>
             <tr>
-              <td>Subtitle Style &amp; <code>Aa</code> Size</td>
+              <td>Subtitle Style, <code>Aa</code> &amp; Hotkeys</td>
               <td>Shared between Disney+ and Netflix</td>
-              <td><span class="cmp-tag is-yt">Isolated</span>Saved independently for YouTube so sizing/positioning stays tuned to YouTube's frame</td>
+              <td><span class="cmp-tag is-yt">Isolated</span>YouTube saves subtitle styles, <code>Aa</code> size, and all 16 hotkeys independently; native <code>Shift</code> shortcuts pass through cleanly</td>
             </tr>
             <tr>
               <td>Secondary Track Guard</td>
@@ -305,7 +305,7 @@
         </div>
         <div class="tip-card">
           <h3>💾 Safe JSON Backup &amp; Auto-Caption Sentence Reflow</h3>
-          <p>Export or non-destructively merge your study history anytime in <code>API &gt; Backup</code> (API keys are strictly excluded). On YouTube auto-generated captions, press <kbd>S</kbd> or toggle <code>Sentence Reflow (Auto)</code> in <code>Style &gt; Primary</code> for clean sentence-unit shadowing with isolated caches.</p>
+          <p>Export or non-destructively merge your study history anytime in <code>API &gt; Backup</code> (API keys are strictly excluded). On YouTube auto-generated captions, turning on AI Chunk automatically enables <code>Sentence Reflow (Auto)</code> so caches stay clean and unified (<code>en-asr-sent</code>), and <code>Reset All Cache</code> includes an inline confirmation guard.</p>
         </div>
         <div class="tip-card">
           <h3>⌨️ Zero-Friction Keyboard Controls</h3>

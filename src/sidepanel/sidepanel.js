@@ -12,6 +12,7 @@ import {
   HOTKEY_ACTIONS,
   SETTINGS_STORAGE_KEY,
   SettingsStore,
+  applyTabScopedModes,
   shouldResetAiSyncForEpisode,
 } from '../storage/settings.js';
 import { NON_REPEATABLE_ACTIONS, REPEAT_THROTTLE_MS } from '../content/hotkeys.js';
@@ -100,6 +101,7 @@ class SidePanelController {
     this.bookmarkFilterActive = false;
     this.reflowNotice = null;
     this.tabChunkEnabled = false;
+    this.tabSentenceReflow = false;
     this.tabAiSync = { enabled: false, enabledEpisodeKey: '' };
     this.chunkState = null;
     this.adapterState = EMPTY_ADAPTER_STATE;
@@ -193,7 +195,7 @@ class SidePanelController {
         this.settings.updateRhythm(patch);
       },
       onUpdateSentenceReflow: (enabled) => {
-        this.settings.update({ sentenceReflow: Boolean(enabled) });
+        this._setSentenceReflow(Boolean(enabled));
       },
       onToggleDragMode: async (slot) => {
         const res = await this._sendToActiveTab({ type: 'DLP_TOGGLE_DRAG', slot });
@@ -619,7 +621,7 @@ class SidePanelController {
           return;
         }
 
-        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
         if (isTextEditableTarget(e.target)) return;
 
         // Spacebar toggles play/pause on the active OTT video even when Side Panel is focused
@@ -1214,6 +1216,7 @@ class SidePanelController {
         const changedTab = tab.id !== this.activeTabId;
         if (changedTab) {
           this.tabChunkEnabled = false;
+          this.tabSentenceReflow = false;
           this.tabAiSync = { enabled: false, enabledEpisodeKey: '' };
         }
         this.activeTabId = tab.id;
@@ -1253,6 +1256,7 @@ class SidePanelController {
       const changedTab = tab.id !== this.activeTabId;
       if (changedTab) {
         this.tabChunkEnabled = false;
+        this.tabSentenceReflow = false;
         this.tabAiSync = { enabled: false, enabledEpisodeKey: '' };
       }
       this.activeTabId = tab.id;
@@ -1274,6 +1278,7 @@ class SidePanelController {
     this.bookmarkFilterActive = false;
     this.reflowNotice = null;
     this.tabChunkEnabled = false;
+    this.tabSentenceReflow = false;
     this.tabAiSync = { enabled: false, enabledEpisodeKey: '' };
     this.chunkState = null;
     this.adapterState = EMPTY_ADAPTER_STATE;
@@ -1539,23 +1544,24 @@ class SidePanelController {
   }
 
   _getEffectiveSettings() {
-    const raw = this.settings.get();
-    if (!this._isTabScopedAiModes() || !raw) return raw;
-    return {
-      ...raw,
-      chunkEnabled: Boolean(this.tabChunkEnabled),
-      aiSync: {
-        ...(raw.aiSync || {}),
-        enabled: Boolean(this.tabAiSync?.enabled),
-        enabledEpisodeKey: String(this.tabAiSync?.enabledEpisodeKey || ''),
+    return applyTabScopedModes(
+      this.settings.get(),
+      {
+        chunkEnabled: this.tabChunkEnabled,
+        sentenceReflow: this.tabSentenceReflow,
+        aiSync: this.tabAiSync,
       },
-    };
+      this._isTabScopedAiModes()
+    );
   }
 
   _applyIncomingTabAiModes(payload) {
     if (!payload || typeof payload !== 'object') return;
     if (typeof payload.tabChunkEnabled === 'boolean') {
       this.tabChunkEnabled = payload.tabChunkEnabled;
+    }
+    if (typeof payload.tabSentenceReflow === 'boolean') {
+      this.tabSentenceReflow = payload.tabSentenceReflow;
     }
     if (payload.tabAiSync && typeof payload.tabAiSync === 'object') {
       const nextEnabled = Boolean(payload.tabAiSync.enabled);
@@ -1570,14 +1576,34 @@ class SidePanelController {
     }
   }
 
-  _setChunkEnabled(next) {
+  async _setChunkEnabled(next) {
     const enabled = Boolean(next);
     if (this._isTabScopedAiModes()) {
       this.tabChunkEnabled = enabled;
       this._renderAll();
-      return this._sendToActiveTab({ type: 'DLP_SET_TAB_CHUNK_ENABLED', enabled });
+      const res = await this._sendToActiveTab({ type: 'DLP_SET_TAB_CHUNK_ENABLED', enabled });
+      if (res && res.ok) {
+        this._applyIncomingTabAiModes(res);
+        this._renderAll();
+      }
+      return res;
     }
     return this.settings.update({ chunkEnabled: enabled });
+  }
+
+  async _setSentenceReflow(next) {
+    const enabled = Boolean(next);
+    if (this._isTabScopedAiModes()) {
+      this.tabSentenceReflow = enabled;
+      this._renderAll();
+      const res = await this._sendToActiveTab({ type: 'DLP_SET_TAB_SENTENCE_REFLOW', enabled });
+      if (res && res.ok) {
+        this._applyIncomingTabAiModes(res);
+        this._renderAll();
+      }
+      return res;
+    }
+    return this.settings.update({ sentenceReflow: enabled });
   }
 
   _setAiSyncState({ enabled, enabledEpisodeKey = '' }) {

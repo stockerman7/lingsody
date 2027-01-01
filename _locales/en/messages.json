@@ -4,7 +4,7 @@
         "description": "Extension name shown in Chrome and English Chrome Web Store."
     },
     "extDescription": {
-        "message": "Where language becomes rhythm. Master real-world English through AI Chunks, prosody pulse, and dual subtitles.",
+        "message": "Dual subtitles, AI Chunk hover dictionary, 1-click replay, bookmarks, AI sync & prosody rhythm for Disney+, Netflix & YouTube.",
         "description": "Short summary (<=132 chars) for Chrome Web Store."
     },
     "actionTitle": {
@@ -657,6 +657,15 @@
     },
     "apiClearCacheBtn": {
         "message": "Reset All Cache"
+    },
+    "apiClearCacheConfirmText": {
+        "message": "Delete all saved chunk cache across all platforms? (Bookmarks, AI Sync, API keys & settings are kept)"
+    },
+    "apiClearCacheConfirmYes": {
+        "message": "Delete All"
+    },
+    "apiClearCacheConfirmCancel": {
+        "message": "Cancel"
     },
     "apiClearCacheBusy": {
         "message": "Resetting…"
@@ -1576,6 +1585,9 @@
     "noticeSentenceReflowWithChunkOnMultiHint": {
         "message": "Sentence Reflow + AI Chunk ON · Analyzing by sentence (Multi-line recommended)"
     },
+    "noticeSentenceReflowOffWithChunk": {
+        "message": "Sentence Reflow OFF · AI Chunk also turned off for auto-captions"
+    },
     "noticeSentenceReflowOff": {
         "message": "Sentence Reflow OFF · Restored original YouTube caption units"
     },
@@ -1590,23 +1602,5 @@
     },
     "drawerReflowOffTitle": {
         "message": "Sentence Reflow (Auto) OFF (Click to turn on)"
-    },
-    "reflowPromptTitle": {
-        "message": "Enable Sentence Reflow with AI Chunks?"
-    },
-    "reflowPromptBody": {
-        "message": "YouTube auto-captions ([Auto]) split lines mid-sentence. Turning on Sentence Reflow first analyzes and saves AI chunks in natural sentence units."
-    },
-    "reflowPromptEnable": {
-        "message": "Enable Sentence Reflow & Start"
-    },
-    "reflowPromptKeepOriginal": {
-        "message": "Keep Original Captions"
-    },
-    "reflowPromptDontAsk": {
-        "message": "Don't ask again — start directly with current mode"
-    },
-    "reflowPromptHint": {
-        "message": "You can toggle anytime via the control bar icon, Style > Primary, or shortcut S."
     }
 }

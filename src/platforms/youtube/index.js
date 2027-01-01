@@ -153,6 +153,7 @@ export const youtubePlatform = Object.freeze({
     seekHonorsResume: true,
     supportsIntraBufferSeek: false,
     isolatedDisplayStyle: true,
+    isolatedHotkeys: true,
     supportsSentenceReflow: true,
     tabScopedAiModes: true,
     autoSyncReadyDelayMs: 400,

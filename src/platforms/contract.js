@@ -9,6 +9,7 @@
  * @property {boolean} seekHonorsResume           // Disney+: true (bridge handles resume), Netflix: false (Cadmium)
  * @property {boolean} supportsIntraBufferSeek    // Disney+: true (2-stage + playbackControlSeq), Netflix: false
  * @property {boolean} [isolatedDisplayStyle]     // YouTube: true (keeps display style & listTextSize isolated from Disney+/Netflix)
+ * @property {boolean} [isolatedHotkeys]          // YouTube: true (keeps customizable 16 hotkeys isolated from Disney+/Netflix)
  * @property {boolean} [supportsSentenceReflow]   // YouTube: true (auto-caption sentence reflow toggle + hotkey)
  * @property {boolean} [tabScopedAiModes]         // YouTube: true (AI Sync & AI Chunk start OFF per tab without affecting other tabs)
  * @property {number}  autoSyncReadyDelayMs       // Delay before auto AI Sync trigger

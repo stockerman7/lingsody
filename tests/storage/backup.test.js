@@ -201,7 +201,8 @@ test('non-destructive restore merges bookmarks (Set union), AI sync (missing-onl
   });
   const db = createChunkDbController({ memoryMap: new Map(), storageArea: storage });
   const disneyKey = buildChunkCacheKey('disney:ep-1', 'en', 'disney');
-  const ytAsrKey = buildChunkCacheKey('youtube:vid12345678', 'en-asr', 'youtube');
+  const ytSentKey = buildChunkCacheKey('youtube:vid12345678', 'en-asr-sent', 'youtube');
+  const ytObsoleteAsrKey = buildChunkCacheKey('youtube:vid12345678', 'en-asr', 'youtube');
 
   await db.saveEpisode(
     disneyKey,
@@ -238,11 +239,20 @@ test('non-destructive restore merges bookmarks (Set union), AI sync (missing-onl
         },
         200
       ),
-      [ytAsrKey]: encodeCompactEpisodeEntry(
+      [ytSentKey]: encodeCompactEpisodeEntry(
         {
-          '5.0|6.0|YT ASR cue': {
+          '5.0|6.0|YT sentence cue': {
             source: 'ai',
             chunks: [{ surface: 'YT', meaningEn: 'YouTube', category: 'cultural_icon' }],
+          },
+        },
+        200
+      ),
+      [ytObsoleteAsrKey]: encodeCompactEpisodeEntry(
+        {
+          '5.0|6.0|Obsolete raw ASR cue': {
+            source: 'ai',
+            chunks: [{ surface: 'old', meaningEn: 'ignored', category: 'spoken_expr' }],
           },
         },
         200
@@ -278,11 +288,17 @@ test('non-destructive restore merges bookmarks (Set union), AI sync (missing-onl
   assert.equal(storage.store[AI_SYNC_CACHE_STORAGE_KEY]['disney:ep-1'].startOffset, 0.1);
   assert.equal(storage.store[AI_SYNC_CACHE_STORAGE_KEY]['netflix:81234567'].startOffset, -0.25);
 
-  // Chunk DB merged both cues for disney:ep-1 and added youtube:vid12345678|en-asr
+  // Chunk DB merged both cues for disney:ep-1, added en-asr-sent, and skipped obsolete en-asr
   const disneyLoaded = await db.loadEpisode(disneyKey, 'v4|disney:ep-1|');
   assert.equal(Object.keys(disneyLoaded.cues).length, 2);
-  const ytLoaded = await db.loadEpisode(ytAsrKey, 'v4|youtube:vid12345678|', { exactOnly: true });
-  assert.equal(Object.keys(ytLoaded.cues).length, 1);
+  const ytSentLoaded = await db.loadEpisode(ytSentKey, 'v4|youtube:vid12345678|', {
+    exactOnly: true,
+  });
+  assert.equal(Object.keys(ytSentLoaded.cues).length, 1);
+  const ytObsoleteLoaded = await db.loadEpisode(ytObsoleteAsrKey, 'v4|youtube:vid12345678|', {
+    exactOnly: true,
+  });
+  assert.equal(Object.keys(ytObsoleteLoaded.cues).length, 0);
 });
 
 test('validateBackupPayload rejects non-Lingsody or malformed payloads cleanly', () => {

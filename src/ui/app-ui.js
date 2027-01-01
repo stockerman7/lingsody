@@ -6,7 +6,7 @@ import { ShadowHost } from './host.js';
 import { SubtitleOverlay } from './overlay.js';
 import { FloatingTrigger } from './drawer.js';
 import { ChunkHoverPopup } from './chunk-popup.js';
-import { ChunkCachePrompt, SentenceReflowPrompt } from './chunk-cache-prompt.js';
+import { ChunkCachePrompt } from './chunk-cache-prompt.js';
 
 export function createAppUI({
   settings,
@@ -142,7 +142,6 @@ export function createAppUI({
   });
 
   const cachePrompt = new ChunkCachePrompt({ root, onRestorePlayerFocus });
-  const reflowPrompt = new SentenceReflowPrompt({ root, onRestorePlayerFocus });
 
   const onLayoutChange = () => {
     host.ensureAttached();
@@ -189,7 +188,6 @@ export function createAppUI({
       }
       if (!enabled || !chunkEnabled) {
         cachePrompt.dismiss();
-        reflowPrompt.dismiss();
       }
 
       if (payload.playbackActive && enabled) {
@@ -253,21 +251,6 @@ export function createAppUI({
       return cachePrompt.isOpen();
     },
 
-    showSentenceReflowPrompt(options = {}) {
-      host.ensureAttached();
-      host.setVisible(true);
-      overlay.dismissHover({ resume: false });
-      return reflowPrompt.show(options);
-    },
-
-    dismissSentenceReflowPrompt() {
-      reflowPrompt.dismiss();
-    },
-
-    isSentenceReflowPromptOpen() {
-      return reflowPrompt.isOpen();
-    },
-
     toggleDragMode(slot) {
       if (slot === null) {
         overlay.setDragMode(null);
@@ -290,7 +273,6 @@ export function createAppUI({
       overlay.destroy();
       popup.destroy();
       cachePrompt.destroy();
-      reflowPrompt.destroy();
       trigger.destroy();
       if (scrollRafId) cancelAnimationFrame(scrollRafId);
       window.removeEventListener('resize', onLayoutChange);

@@ -14,6 +14,17 @@ export const CHUNK_DB_NAME = 'lingsody_db';
 export const CHUNK_DB_VERSION = 1;
 export const CHUNK_STORE_NAME = 'chunk_episodes';
 export const CHUNK_DB_MIGRATED_KEY = 'lp_chunk_db_migrated_v1';
+export const CHUNK_DB_PRUNED_YT_ASR_KEY = 'lp_chunk_db_pruned_yt_asr_v1';
+
+const OBSOLETE_YT_ASR_KEY_RE = /^v\d+\|youtube:[^|]+\|[^|]+-asr$/i;
+
+/**
+ * Matches obsolete v1.6.0 YouTube raw-ASR chunk keys (`v4|youtube:<id>|en-asr`, etc.).
+ * Explicitly excludes unified `*-asr-sent`, manual tracks (`en`), and other OTT platforms.
+ */
+export function isObsoleteYouTubeAsrChunkKey(key) {
+  return typeof key === 'string' && OBSOLETE_YT_ASR_KEY_RE.test(key.trim());
+}
 
 let _dbPromise = null;
 let _migrationPromise = null;
@@ -226,6 +237,7 @@ export function createChunkDbController({
   }
 
   let localMigrationPromise = null;
+  let ytAsrPrunePromise = null;
 
   /**
    * Idempotent one-time migration from legacy `lp_chunk_cache_v2` in chrome.storage.local
@@ -256,7 +268,7 @@ export function createChunkDbController({
         const toWrite = [];
 
         for (const [key, entry] of Object.entries(rawMap)) {
-          if (!key || !isValidCompactEntry(entry)) continue;
+          if (!key || isObsoleteYouTubeAsrChunkKey(key) || !isValidCompactEntry(entry)) continue;
           const prevRec = existingByKey.get(key);
           const mergedEntry = prevRec
             ? mergeCompactEpisodeEntries(prevRec.entry, entry)
@@ -288,10 +300,53 @@ export function createChunkDbController({
   }
 
   /**
+   * Idempotent one-time cleanup removing obsolete v1.6.0 YouTube raw-ASR chunk entries
+   * (`v4|youtube:<id>|*-asr`) while preserving `*-asr-sent`, manual `en`, Disney+, and Netflix.
+   * Commits `lp_chunk_db_pruned_yt_asr_v1` ONLY after delete transaction succeeds.
+   */
+  async function pruneObsoleteYouTubeAsrEntries() {
+    if (ytAsrPrunePromise) return ytAsrPrunePromise;
+
+    const run = (async () => {
+      const area = getStorageArea();
+      if (!area || typeof area.get !== 'function' || typeof area.set !== 'function') {
+        return { ok: true, pruned: false, count: 0 };
+      }
+
+      const flagData = await area.get(CHUNK_DB_PRUNED_YT_ASR_KEY).catch(() => null);
+      if (flagData && flagData[CHUNK_DB_PRUNED_YT_ASR_KEY]) {
+        return { ok: true, pruned: false, alreadyPruned: true, count: 0 };
+      }
+
+      const all = await readAllRecordsRaw();
+      const toDelete = all
+        .filter((r) => r && isObsoleteYouTubeAsrChunkKey(r.key))
+        .map((r) => r.key);
+
+      if (toDelete.length > 0) {
+        await deleteKeysBatch(toDelete);
+      }
+
+      await area.set({ [CHUNK_DB_PRUNED_YT_ASR_KEY]: true });
+      return { ok: true, pruned: toDelete.length > 0, count: toDelete.length };
+    })();
+
+    ytAsrPrunePromise = run.finally(() => {
+      ytAsrPrunePromise = null;
+    });
+    return ytAsrPrunePromise;
+  }
+
+  async function ensureDbReady() {
+    await ensureMigratedFromLocalStorage();
+    await pruneObsoleteYouTubeAsrEntries();
+  }
+
+  /**
    * Load merged cues for an episode matching `v4|<ep>|*` (or exact key for YouTube ASR isolation).
    */
   async function loadEpisode(canonicalKey, epPrefix = '', { exactOnly = false } = {}) {
-    await ensureMigratedFromLocalStorage().catch(() => {});
+    await ensureDbReady().catch(() => {});
     const all = await readAllRecordsRaw();
 
     const matched = all
@@ -321,7 +376,7 @@ export function createChunkDbController({
    * Save cues for a canonical key (merging with any existing cues for that key/episode).
    */
   async function saveEpisode(canonicalKey, cuesObj, epPrefix = '', { exactOnly = false } = {}) {
-    await ensureMigratedFromLocalStorage().catch(() => {});
+    await ensureDbReady().catch(() => {});
     if (!canonicalKey || !cuesObj || typeof cuesObj !== 'object') return false;
 
     const { cues: existingCues, matchedKeys } = await loadEpisode(canonicalKey, epPrefix, {
@@ -347,7 +402,7 @@ export function createChunkDbController({
   }
 
   async function clearEpisode(epPrefix, exactKey = '') {
-    await ensureMigratedFromLocalStorage().catch(() => {});
+    await ensureDbReady().catch(() => {});
     const all = await readAllRecordsRaw();
     const toDelete = all
       .filter((r) => {
@@ -363,7 +418,7 @@ export function createChunkDbController({
   }
 
   async function clearAll() {
-    await ensureMigratedFromLocalStorage().catch(() => {});
+    await ensureDbReady().catch(() => {});
     await clearAllRaw();
     // Also clear legacy key if present so reset is complete
     const area = getStorageArea();
@@ -374,7 +429,7 @@ export function createChunkDbController({
   }
 
   async function exportAllAsMap() {
-    await ensureMigratedFromLocalStorage().catch(() => {});
+    await ensureDbReady().catch(() => {});
     const all = await readAllRecordsRaw();
     const out = {};
     for (const rec of all) {
@@ -389,7 +444,7 @@ export function createChunkDbController({
    * Non-destructive cue-level merge of an imported `{ [cacheKey]: compactEntry }` map into IndexedDB.
    */
   async function mergeImportedMap(incomingMap) {
-    await ensureMigratedFromLocalStorage().catch(() => {});
+    await ensureDbReady().catch(() => {});
     if (!incomingMap || typeof incomingMap !== 'object') {
       return { addedEpisodes: 0, mergedEpisodes: 0 };
     }
@@ -402,7 +457,12 @@ export function createChunkDbController({
     let mergedEpisodes = 0;
 
     for (const [key, rawEntry] of Object.entries(incomingMap)) {
-      if (typeof key !== 'string' || !key.startsWith(prefix) || !isValidCompactEntry(rawEntry)) {
+      if (
+        typeof key !== 'string' ||
+        !key.startsWith(prefix) ||
+        isObsoleteYouTubeAsrChunkKey(key) ||
+        !isValidCompactEntry(rawEntry)
+      ) {
         continue;
       }
       const prevRec = existingByKey.get(key);
@@ -444,7 +504,7 @@ export function createChunkDbController({
   }
 
   async function getStats() {
-    await ensureMigratedFromLocalStorage().catch(() => {});
+    await ensureDbReady().catch(() => {});
     const all = await readAllRecordsRaw();
     const byPlatform = { disney: 0, netflix: 0, youtube: 0, other: 0 };
     let total = 0;
@@ -467,6 +527,7 @@ export function createChunkDbController({
 
   return {
     ensureMigratedFromLocalStorage,
+    pruneObsoleteYouTubeAsrEntries,
     loadEpisode,
     saveEpisode,
     clearEpisode,
@@ -488,10 +549,12 @@ export function getChunkDb() {
 
 export async function ensureChunkDbMigrated() {
   if (_migrationPromise) return _migrationPromise;
-  _migrationPromise = getChunkDb()
-    .ensureMigratedFromLocalStorage()
-    .finally(() => {
-      _migrationPromise = null;
-    });
+  _migrationPromise = (async () => {
+    const db = getChunkDb();
+    await db.ensureMigratedFromLocalStorage();
+    return db.pruneObsoleteYouTubeAsrEntries();
+  })().finally(() => {
+    _migrationPromise = null;
+  });
   return _migrationPromise;
 }

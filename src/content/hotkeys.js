@@ -83,7 +83,7 @@ export class HotkeyManager {
   _handleKeyDown(event) {
     if (this._recording) return;
     if (!this._isActive || !this._isActive()) return;
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (isEditableEvent(event)) return;
 
     const hotkeys = this._getHotkeys();

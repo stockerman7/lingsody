@@ -298,6 +298,7 @@ export class ApiTab {
   selectSubtab(id) {
     const next = id === 'chunk' ? 'chunk' : id === 'backup' ? 'backup' : 'sync';
     this._activeSubtab = next;
+    this._dismissClearCacheConfirm();
 
     for (const key of ['sync', 'chunk', 'backup']) {
       const active = key === next;
@@ -969,6 +970,30 @@ export class ApiTab {
     actionRow.append(this._reanalyzeBtn, this._clearCacheBtn);
     actionsStack.append(this._continueChunkBtn, actionRow);
 
+    this._clearConfirmBox = document.createElement('div');
+    this._clearConfirmBox.className = 'dlp-cache-confirm-box';
+    const confirmText = document.createElement('p');
+    confirmText.className = 'dlp-cache-confirm-text';
+    confirmText.textContent = t(
+      'apiClearCacheConfirmText',
+      undefined,
+      'Delete all saved chunk cache across all platforms? (Bookmarks, AI Sync, API keys & settings are kept)'
+    );
+    const confirmActions = document.createElement('div');
+    confirmActions.className = 'dlp-hotkey-actions';
+    this._clearConfirmCancelBtn = document.createElement('button');
+    this._clearConfirmCancelBtn.type = 'button';
+    this._clearConfirmCancelBtn.className = 'dlp-btn';
+    this._clearConfirmCancelBtn.textContent = t('apiClearCacheConfirmCancel', undefined, 'Cancel');
+    this._clearConfirmCancelBtn.addEventListener('click', () => this._dismissClearCacheConfirm());
+    this._clearConfirmYesBtn = document.createElement('button');
+    this._clearConfirmYesBtn.type = 'button';
+    this._clearConfirmYesBtn.className = 'dlp-btn dlp-btn-danger';
+    this._clearConfirmYesBtn.textContent = t('apiClearCacheConfirmYes', undefined, 'Delete All');
+    this._clearConfirmYesBtn.addEventListener('click', () => this._executeClearChunkCache());
+    confirmActions.append(this._clearConfirmCancelBtn, this._clearConfirmYesBtn);
+    this._clearConfirmBox.append(confirmText, confirmActions);
+
     this._cacheFeedbackEl = document.createElement('div');
     this._cacheFeedbackEl.className = 'dlp-api-feedback';
 
@@ -1007,6 +1032,7 @@ export class ApiTab {
       checkRow,
       promptRow,
       actionsStack,
+      this._clearConfirmBox,
       this._cacheFeedbackEl,
       tabModeField
     );
@@ -1899,6 +1925,7 @@ export class ApiTab {
 
   async _handleContinueChunk() {
     if (this._continuingChunk) return;
+    this._dismissClearCacheConfirm();
     this._continuingChunk = true;
     this._continueChunkBtn.disabled = true;
     this._continueChunkBtn.textContent = t('apiContinueChunkBusy', undefined, 'Continuing…');
@@ -1943,6 +1970,7 @@ export class ApiTab {
 
   async _handleReanalyzeEpisode() {
     if (this._reanalyzingChunk) return;
+    this._dismissClearCacheConfirm();
     this._reanalyzingChunk = true;
     this._reanalyzeBtn.disabled = true;
     this._reanalyzeBtn.textContent = t('apiReanalyzeEpBusy', undefined, 'Re-analyzing…');
@@ -1985,8 +2013,20 @@ export class ApiTab {
     }
   }
 
-  async _handleClearChunkCache() {
+  _dismissClearCacheConfirm() {
+    if (this._clearConfirmBox) {
+      this._clearConfirmBox.classList.remove('is-visible');
+    }
+  }
+
+  _handleClearChunkCache() {
+    if (this._clearingCache || !this._clearConfirmBox) return;
+    this._clearConfirmBox.classList.toggle('is-visible');
+  }
+
+  async _executeClearChunkCache() {
     if (this._clearingCache) return;
+    this._dismissClearCacheConfirm();
     this._clearingCache = true;
     this._clearCacheBtn.disabled = true;
     this._clearCacheBtn.textContent = t('apiClearCacheBusy', undefined, 'Resetting…');
