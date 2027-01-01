@@ -17,9 +17,9 @@
 Turn Disney+, Netflix, and YouTube (opt-in) into a language-learning and shadowing player with dual subtitles, English AI Chunk hover lookup, spoken rhythm visualization, a synced Side Panel transcript, bookmarks, unlimited local IndexedDB chunk storage, JSON backup/restore, and optional AI auto-sync.
 
 What's New:
-- v1.6.0: Added opt-in YouTube support (`/watch` & `/live`, excluding `/shorts/`, zero re-consent via optional host permission & dynamic scripting) with 3-button native control-bar integration (`Settings`, `AI Chunk`, `Sentence Reflow`), Coral Red theme, per-tab AI Sync & AI Chunk OFF-by-default isolation, isolated YouTube display styles & `Aa` list size, automatic duplicate-secondary suppression, and YouTube Auto-Caption `Sentence Reflow` (`Style > Primary` header, control bar, or `S` hotkey, midpoint balanced clause splitting, fresh-chunk prompt, separate `en-asr`/`en-asr-sent` caches); migrated AI Chunk cache to unlimited extension-origin IndexedDB; added Allow-List JSON Backup & non-destructive Restore (`API > Backup`, strictly excluding API keys); enabled subtitle hover auto-pause even with Chunk OFF, pinned Bookmark Filter highlight after auto-pause, and fixed toolbar OFF grayscale icons.
-- v1.5.2: Isolated AI Chunk pre-analysis (`Auto-analyze new chunks`), rewatch cache prompt (`Ask before reusing cached chunks`), and Side Panel secondary subtitle toggle (`Show secondary in transcript`) independently per platform with lossless legacy fallback.
-- v1.5.1: Added 3-stage Custom Model ID validation in `[API]` with non-blocking role mismatch warnings and 400/404 compatibility hints.
+- v1.6.0: Added opt-in YouTube support (standard & live videos, Shorts excluded) with native player controls, auto-caption Sentence Reflow (`S`), YouTube-isolated styles, and per-tab AI OFF defaults; expanded chunk cache to unlimited local IndexedDB storage with safe JSON Backup & Restore (`API > Backup`, API keys excluded); enabled subtitle hover auto-pause even with AI Chunk OFF.
+- v1.5.2: Separated AI Chunk auto-analysis, rewatch cache prompt, and transcript secondary subtitle toggles per platform.
+- v1.5.1: Added Custom Model ID validation and compatibility hints in `API`.
 
 Key Features:
 - Dual Subtitles (Disney+, Netflix & Opt-In YouTube): Combine any two subtitle languages with customizable size, color, weight, shadow, background, balanced multi-line wrapping, and drag-to-position. Per-platform ON/OFF and learning settings stay isolated across tabs, and YouTube keeps its own subtitle styles and `Aa` transcript size separate from Disney+/Netflix.
@@ -45,9 +45,9 @@ Guide & Privacy:
 Disney+ · Netflix · YouTube(선택 활성화)를 이중 자막, AI 영어 청크 호버 사전, 영어 리듬 시각화, 실시간 사이드 패널 대본, 북마크 쉐도잉, 무제한 로컬 IndexedDB 캐시, JSON 백업·복원, 선택형 AI 자동 싱크를 갖춘 언어 학습 플레이어로 바꿔 주는 확장 프로그램입니다.
 
 최근 업데이트:
-- v1.6.0: YouTube 선택형 지원 추가(일반/라이브 영상, Shorts 제외, 선택적 호스트 권한으로 기존 사용자 자동 비활성화 없음) — 하단 컨트롤 바 3버튼(`설정`·`AI 청크`·`문장 정리`) 네이티브 통합, 코럴 레드 테마, 새 YouTube 탭마다 AI 싱크·AI 청크 기본 OFF 탭별 격리, YouTube 전용 자막 스타일·`Aa` 글자 크기 분리, 단일 자막 시 보조 자막 자동 비활성화, 자동 자막 `문장 정리`(`주 자막` 헤더·컨트롤 바·단축키 `S`, 중앙 쉼표/접속사 균형 분할, 새 청크 ON 시 포함 안내 모달, `en-asr`/`en-asr-sent` 캐시 분리); AI 청크 캐시를 10MB 제한 없는 로컬 IndexedDB로 확장; API 키 제외 JSON 백업·비파괴 복원(`[API] > [백업]`) 추가; 청크 OFF에서도 자막 호버 일시정지 지원, 북마크 필터 반복 정지 후 하이라이트 유지 및 툴바 OFF 회색 아이콘 수정.
-- v1.5.2: `새 구간 청크 자동 분석`, `재시청 시 저장된 청크 사용 여부 묻기`, `대본 리스트 보조 자막 표시` 3가지 옵션을 플랫폼별로 완전 독립 분리.
-- v1.5.1: `[API]` 탭 직접 입력(Custom Model ID) 3단계 호환성 판별 및 역할 불일치 경고 보강.
+- v1.6.0: YouTube 선택형 지원 추가(일반·라이브 영상, Shorts 제외) — 플레이어 하단 컨트롤 바 통합, 자동 자막 `문장 정리`(단축키 `S`), YouTube 독립 스타일 및 새 탭 AI 기본 OFF 지원; 청크 캐시 무제한 로컬 저장(IndexedDB) 확장 및 안전한 JSON 백업·복원(`API > 백업`, API 키 제외) 추가; AI 청크 OFF에서도 자막 호버 일시정지 지원.
+- v1.5.2: 청크 자동 분석, 재시청 캐시 확인, 대본 보조 자막 표시 옵션을 플랫폼별로 독립 분리.
+- v1.5.1: `[API]` 직접 입력 모델 ID 호환성 검증 및 안내 보강.
 
 주요 기능:
 - Disney+ · Netflix · YouTube(선택 활성) 통합 이중 자막: 원하는 두 언어 자막을 동시 표시하고 스타일·균형 줄바꿈·위치를 자유롭게 조절합니다. 플랫폼별 ON/OFF와 학습 설정이 독립 유지되며, YouTube는 자막 스타일과 `Aa` 대본 크기도 별도 저장됩니다.
