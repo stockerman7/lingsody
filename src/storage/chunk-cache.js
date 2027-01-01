@@ -586,17 +586,20 @@ export async function saveEpisodeChunkCache(
 }
 
 /**
- * Delete cached chunks for ONLY the specified episode (preserving all other episodes).
+ * Delete cached chunks for ONLY the specified episode (or exact YouTube track/mode when `trackKey` is provided).
  */
-export async function clearEpisodeChunkCache(pathnameOrKey, platformId = '') {
+export async function clearEpisodeChunkCache(pathnameOrKey, platformId = '', trackKey = '') {
   const ep = extractEpisodeKey(pathnameOrKey, platformId);
   if (!ep) return false;
   const epPrefix = `v${CHUNK_CACHE_SCHEMA_VERSION}|${ep}|`;
+  const canonicalKey = trackKey ? buildChunkCacheKey(pathnameOrKey, trackKey, platformId) : '';
+  const exactKey = canonicalKey && shouldUseExactTrackMatch(canonicalKey) ? canonicalKey : '';
 
   if (canUseRuntimeChunkDbProxy()) {
     const resp = await sendChunkDbMessage({
       type: 'LP_CHUNK_DB_CLEAR_EPISODE',
       epPrefix,
+      exactKey,
     });
     if (resp && resp.ok) {
       return true;
@@ -606,10 +609,17 @@ export async function clearEpisodeChunkCache(pathnameOrKey, platformId = '') {
   try {
     const store = await readStore();
     let removed = false;
-    for (const k of Object.keys(store)) {
-      if (k.startsWith(epPrefix)) {
-        delete store[k];
+    if (exactKey) {
+      if (Object.prototype.hasOwnProperty.call(store, exactKey)) {
+        delete store[exactKey];
         removed = true;
+      }
+    } else {
+      for (const k of Object.keys(store)) {
+        if (k.startsWith(epPrefix)) {
+          delete store[k];
+          removed = true;
+        }
       }
     }
     if (removed) {

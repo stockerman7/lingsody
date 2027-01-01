@@ -9,8 +9,16 @@ import {
 import {
   CHUNK_CACHE_STORAGE_KEY,
   buildChunkCacheKey,
+  clearEpisodeChunkCache,
   encodeCompactEpisodeEntry,
 } from '../../src/storage/chunk-cache.js';
+import {
+  SETTINGS_STORAGE_KEY,
+  sanitizeSettingsV2,
+} from '../../src/storage/settings.js';
+import { BOOKMARKS_STORAGE_KEY } from '../../src/storage/bookmarks.js';
+import { AI_SYNC_CACHE_STORAGE_KEY } from '../../src/storage/ai-sync-cache.js';
+import { buildBackupPayload, validateBackupPayload } from '../../src/storage/backup.js';
 
 function createMemoryStorage(initial = {}) {
   const store = { ...initial };
@@ -227,4 +235,226 @@ test('ensureMigratedFromLocalStorage does NOT commit migration flag if DB write 
 
   await assert.rejects(() => db.ensureMigratedFromLocalStorage(), /QuotaExceededError/);
   assert.equal(storage.store[CHUNK_DB_MIGRATED_KEY], undefined);
+});
+
+test('chunk-db clearEpisode deletes only exactKey when provided, preserving other YouTube modes', async () => {
+  const db = createChunkDbController({
+    memoryMap: new Map(),
+    storageArea: createMemoryStorage(),
+  });
+
+  const epPrefix = 'v4|youtube:vidABC12345|';
+  const manualKey = buildChunkCacheKey('youtube:vidABC12345', 'en', 'youtube');
+  const asrKey = buildChunkCacheKey('youtube:vidABC12345', 'en-asr', 'youtube');
+  const sentKey = buildChunkCacheKey('youtube:vidABC12345', 'en-asr-sent', 'youtube');
+
+  for (const [k, surface] of [
+    [manualKey, 'manual chunk'],
+    [asrKey, 'asr chunk'],
+    [sentKey, 'sentence chunk'],
+  ]) {
+    await db.saveEpisode(
+      k,
+      {
+        [`1.0|2.0|${surface}`]: {
+          source: 'ai',
+          chunks: [{ surface, meaningEn: 'test', category: 'idiom_phrasal' }],
+        },
+      },
+      epPrefix,
+      { exactOnly: true }
+    );
+  }
+
+  // Delete ONLY en-asr-sent
+  const deletedSent = await db.clearEpisode(epPrefix, sentKey);
+  assert.equal(deletedSent, 1);
+
+  assert.equal(
+    Object.keys((await db.loadEpisode(manualKey, epPrefix, { exactOnly: true })).cues).length,
+    1
+  );
+  assert.equal(
+    Object.keys((await db.loadEpisode(asrKey, epPrefix, { exactOnly: true })).cues).length,
+    1
+  );
+  assert.equal(
+    Object.keys((await db.loadEpisode(sentKey, epPrefix, { exactOnly: true })).cues).length,
+    0
+  );
+
+  // Empty exactKey clears all remaining tracks for the episode prefix
+  const deletedRest = await db.clearEpisode(epPrefix, '');
+  assert.equal(deletedRest, 2);
+  assert.equal((await db.getStats()).totalEpisodes, 0);
+});
+
+test('clearEpisodeChunkCache fallback isolates YouTube trackKey while clearing full Disney+/Netflix episodes', async () => {
+  const prevChrome = globalThis.chrome;
+  const manualKey = buildChunkCacheKey('youtube:ytModeTest1', 'en', 'youtube');
+  const asrKey = buildChunkCacheKey('youtube:ytModeTest1', 'en-asr', 'youtube');
+  const sentKey = buildChunkCacheKey('youtube:ytModeTest1', 'en-asr-sent', 'youtube');
+  const disneyKey = buildChunkCacheKey('disney:ep-disney-1', 'en', 'disney');
+  const storage = createMemoryStorage({
+    lp_schema_version: 2,
+    [CHUNK_CACHE_STORAGE_KEY]: {
+      [manualKey]: encodeCompactEpisodeEntry({ c1: { source: 'ai', chunks: [{ surface: 'm', meaningEn: 'm' }] } }, 1),
+      [asrKey]: encodeCompactEpisodeEntry({ c2: { source: 'ai', chunks: [{ surface: 'a', meaningEn: 'a' }] } }, 2),
+      [sentKey]: encodeCompactEpisodeEntry({ c3: { source: 'ai', chunks: [{ surface: 's', meaningEn: 's' }] } }, 3),
+      [disneyKey]: encodeCompactEpisodeEntry({ c4: { source: 'ai', chunks: [{ surface: 'd', meaningEn: 'd' }] } }, 4),
+    },
+  });
+
+  globalThis.chrome = { storage: { local: storage } };
+  try {
+    await clearEpisodeChunkCache('youtube:ytModeTest1', 'youtube', 'en-asr-sent');
+    assert.ok(storage.store[CHUNK_CACHE_STORAGE_KEY][manualKey]);
+    assert.ok(storage.store[CHUNK_CACHE_STORAGE_KEY][asrKey]);
+    assert.equal(storage.store[CHUNK_CACHE_STORAGE_KEY][sentKey], undefined);
+
+    await clearEpisodeChunkCache('disney:ep-disney-1', 'disney', 'en');
+    assert.equal(storage.store[CHUNK_CACHE_STORAGE_KEY][disneyKey], undefined);
+    assert.ok(storage.store[CHUNK_CACHE_STORAGE_KEY][manualKey]);
+    assert.ok(storage.store[CHUNK_CACHE_STORAGE_KEY][asrKey]);
+  } finally {
+    if (prevChrome === undefined) {
+      delete globalThis.chrome;
+    } else {
+      globalThis.chrome = prevChrome;
+    }
+  }
+});
+
+test('v1.5.2 -> v1.6.0 upgrade preserves all settings, API keys, bookmarks, AI sync & migrates chunk cache losslessly', async () => {
+  const v152Settings = {
+    schemaVersion: 2,
+    shared: {
+      listTextSize: 2,
+      aiSync: {
+        provider: 'groq',
+        apiKey: 'gsk_sync_secret_123',
+        model: 'whisper-large-v3-turbo',
+        modelExplicitlyChosen: true,
+        providerConfigs: {
+          gemini: { apiKey: 'AIza_sync_gemini_456', model: 'gemini-3.5-transcribe' },
+          openai: { apiKey: '', model: 'whisper-1' },
+          groq: { apiKey: 'gsk_sync_secret_123', model: 'whisper-large-v3-turbo' },
+        },
+      },
+      chunkApi: {
+        provider: 'openrouter',
+        apiKey: 'sk-or-chunk-secret-789',
+        model: 'deepseek/deepseek-chat-v3',
+        searchTabMode: 'new',
+        providerConfigs: {
+          gemini: { apiKey: 'AIza_chunk_gemini_111', model: 'gemini-3.5-flash-lite' },
+          openai: { apiKey: '', model: 'gpt-4.1-nano' },
+          anthropic: { apiKey: '', model: 'claude-haiku-4-5' },
+          openrouter: { apiKey: 'sk-or-chunk-secret-789', model: 'deepseek/deepseek-chat-v3' },
+        },
+      },
+      primaryStyle: { scale: 1.25, color: '#fff0aa', weightLevel: 4, shadowLevel: 3, bgOpacity: 40, lineWrap: 'single' },
+      secondaryStyle: { scale: 0.9, color: '#dddddd', weightLevel: 2, shadowLevel: 1, bgOpacity: 20, lineWrap: 'multi' },
+      hotkeys: { chunkToggle: { code: 'KeyC', enabled: true } },
+    },
+    platforms: {
+      disney: {
+        enabled: true,
+        showSecondaryInList: false,
+        chunkEnabled: true,
+        autoPreprocess: true,
+        promptOnCachedEpisode: false,
+        primary: { language: 'en', hidden: false, verticalPos: 15 },
+        secondary: { language: 'ko', hidden: false, verticalPos: 7 },
+      },
+      netflix: {
+        enabled: false,
+        showSecondaryInList: true,
+        chunkEnabled: false,
+        autoPreprocess: false,
+        promptOnCachedEpisode: true,
+        primary: { language: 'en', hidden: true, verticalPos: 18 },
+        secondary: { language: 'ko', hidden: false, verticalPos: 8 },
+      },
+    },
+  };
+
+  const disneyKey = buildChunkCacheKey('disney:b9e8639c-a245-4c52-be53-c99e38d65318', 'en', 'disney');
+  const netflixKey = buildChunkCacheKey('netflix:81234567', 'en', 'netflix');
+  const legacyChunkMap = {
+    [disneyKey]: encodeCompactEpisodeEntry(
+      { '1.0|3.0|hang in there': { source: 'ai', chunks: [{ surface: 'hang in there', meaningEn: 'persist', category: 'idiom_phrasal' }] } },
+      1700000001000
+    ),
+    [netflixKey]: {
+      updatedAt: 1700000002000,
+      cues: {
+        '2.0|4.0|break a leg': {
+          source: 'ai',
+          chunks: [{ surface: 'break a leg', baseForm: 'break a leg', meaningEn: 'good luck', category: 'idiom_phrasal' }],
+        },
+      },
+    },
+  };
+  const bookmarks = { 'disney:b9e8639c-a245-4c52-be53-c99e38d65318': { keys: ['bm1'], updatedAt: 100 } };
+  const aiSyncCache = { 'netflix:81234567': { startOffset: 0.25, endOffset: 0.25, updatedAt: 200 } };
+
+  const storage = createMemoryStorage({
+    lp_schema_version: 2,
+    [SETTINGS_STORAGE_KEY]: v152Settings,
+    [CHUNK_CACHE_STORAGE_KEY]: legacyChunkMap,
+    [BOOKMARKS_STORAGE_KEY]: bookmarks,
+    [AI_SYNC_CACHE_STORAGE_KEY]: aiSyncCache,
+  });
+
+  // 1) Settings survive v1.6.0 sanitization 100% intact (API keys, custom models, per-platform flags)
+  const sanitized = sanitizeSettingsV2(storage.store[SETTINGS_STORAGE_KEY]);
+  assert.equal(sanitized.shared.aiSync.provider, 'groq');
+  assert.equal(sanitized.shared.aiSync.apiKey, 'gsk_sync_secret_123');
+  assert.equal(sanitized.shared.aiSync.providerConfigs.gemini.apiKey, 'AIza_sync_gemini_456');
+  assert.equal(sanitized.shared.chunkApi.provider, 'openrouter');
+  assert.equal(sanitized.shared.chunkApi.model, 'deepseek/deepseek-chat-v3');
+  assert.equal(sanitized.shared.chunkApi.apiKey, 'sk-or-chunk-secret-789');
+  assert.equal(sanitized.shared.chunkApi.searchTabMode, 'new');
+  assert.equal(sanitized.shared.listTextSize, 2);
+  assert.equal(sanitized.platforms.disney.promptOnCachedEpisode, false);
+  assert.equal(sanitized.platforms.disney.showSecondaryInList, false);
+  assert.equal(sanitized.platforms.netflix.enabled, false);
+  assert.equal(sanitized.platforms.netflix.promptOnCachedEpisode, true);
+  assert.equal(sanitized.platforms.netflix.autoPreprocess, false);
+  assert.equal(sanitized.platforms.netflix.primary.hidden, true);
+  assert.equal(sanitized.platforms.youtube, undefined);
+
+  // 2) Chunk cache migrates both compact & legacy verbose entries once into IndexedDB, keeping backup key
+  const db = createChunkDbController({ memoryMap: new Map(), storageArea: storage });
+  const mig = await db.ensureMigratedFromLocalStorage();
+  assert.equal(mig.migrated, true);
+  assert.equal(mig.count, 2);
+  assert.equal(storage.store[CHUNK_DB_MIGRATED_KEY], true);
+  assert.ok(storage.store[CHUNK_CACHE_STORAGE_KEY][disneyKey]);
+  assert.ok(storage.store[CHUNK_CACHE_STORAGE_KEY][netflixKey]);
+
+  const dLoaded = await db.loadEpisode(disneyKey, 'v4|disney:b9e8639c-a245-4c52-be53-c99e38d65318|');
+  const nLoaded = await db.loadEpisode(netflixKey, 'v4|netflix:81234567|');
+  assert.equal(dLoaded.cues['1.0|3.0|hang in there'].chunks[0].surface, 'hang in there');
+  assert.equal(nLoaded.cues['2.0|4.0|break a leg'].chunks[0].surface, 'break a leg');
+
+  // 3) Exported backup carries migrated chunks + provider/model metadata while stripping every API key
+  const exportedChunks = await db.exportAllAsMap();
+  const payload = buildBackupPayload({
+    appVersion: '1.6.0',
+    settingsV2: sanitized,
+    bookmarks: storage.store[BOOKMARKS_STORAGE_KEY],
+    aiSyncCache: storage.store[AI_SYNC_CACHE_STORAGE_KEY],
+    chunkCache: exportedChunks,
+  });
+  assert.equal(validateBackupPayload(payload).ok, true);
+  assert.equal(Object.keys(payload.data.chunkCache).length, 2);
+  assert.equal(payload.data.settings.shared.aiSync.provider, 'groq');
+  assert.equal(payload.data.settings.shared.chunkApi.model, 'deepseek/deepseek-chat-v3');
+  const serialized = JSON.stringify(payload);
+  assert.equal(serialized.includes('gsk_sync_secret_123'), false);
+  assert.equal(serialized.includes('AIza_sync_gemini_456'), false);
+  assert.equal(serialized.includes('sk-or-chunk-secret-789'), false);
+  assert.equal(serialized.includes('AIza_chunk_gemini_111'), false);
 });

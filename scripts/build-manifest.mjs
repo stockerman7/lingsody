@@ -193,8 +193,14 @@ export function buildManifestObject(baseManifest, target = 'unified') {
   const extraOptional = Array.isArray(cfg.extraOptionalHostPermissions)
     ? cfg.extraOptionalHostPermissions
     : [];
+  const basePermissions = Array.isArray(baseManifest.permissions) ? baseManifest.permissions : [];
+  const permissions =
+    target === 'unified'
+      ? basePermissions
+      : basePermissions.filter((perm) => perm !== 'scripting');
   return {
     ...baseManifest,
+    permissions,
     commands: cfg.commands,
     host_permissions: cfg.host_permissions,
     optional_host_permissions: [...OPTIONAL_AI_HOST_PERMISSIONS, ...extraOptional],

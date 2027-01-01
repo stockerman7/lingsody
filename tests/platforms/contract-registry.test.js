@@ -178,12 +178,16 @@ test('buildManifestObject produces isolated MAIN/ISOLATED configs for unified, d
 
   const disneyOnly = buildManifestObject(base, 'disney');
   assert.equal(disneyOnly.commands['toggle-extension'].suggested_key.default, 'Alt+Shift+D');
+  assert.equal(disneyOnly.permissions.includes('scripting'), false);
   assert.equal(disneyOnly.host_permissions.some((h) => h.includes('netflix')), false);
+  assert.equal(disneyOnly.optional_host_permissions.some((h) => h.includes('youtube')), false);
   assert.equal(disneyOnly.content_scripts.length, 2);
 
   const netflixOnly = buildManifestObject(base, 'netflix');
   assert.equal(netflixOnly.commands['toggle-extension'].suggested_key, undefined);
+  assert.equal(netflixOnly.permissions.includes('scripting'), false);
   assert.equal(netflixOnly.host_permissions.some((h) => h.includes('disneyplus')), false);
+  assert.equal(netflixOnly.optional_host_permissions.some((h) => h.includes('youtube')), false);
   assert.equal(netflixOnly.content_scripts.length, 2);
 
   assert.throws(() => buildManifestObject(base, 'youtube'), /Unsupported target/);

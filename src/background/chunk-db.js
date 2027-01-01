@@ -352,7 +352,7 @@ export function createChunkDbController({
     const toDelete = all
       .filter((r) => {
         if (!r || !r.key) return false;
-        if (exactKey && r.key === exactKey) return true;
+        if (exactKey) return r.key === exactKey;
         return Boolean(epPrefix && r.key.startsWith(epPrefix));
       })
       .map((r) => r.key);

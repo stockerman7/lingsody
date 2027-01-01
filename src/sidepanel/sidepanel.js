@@ -29,6 +29,7 @@ import {
 } from '../storage/migrate.js';
 import {
   BOOKMARKS_STORAGE_KEY,
+  cueBookmarkKey,
   loadEpisodeBookmarks,
   saveEpisodeBookmarks,
 } from '../storage/bookmarks.js';
@@ -261,8 +262,13 @@ class SidePanelController {
     const clearEpisodeChunks = async () => {
       const epKey = this._currentEpisodeKey();
       const pid = this.activePlatform?.id || '';
+      const primaryTrack = this.adapterState?.primary?.track || null;
+      const trackKey =
+        primaryTrack && typeof this.activePlatform?.getStableTrackKey === 'function'
+          ? this.activePlatform.getStableTrackKey(primaryTrack)
+          : '';
       if (epKey) {
-        await clearEpisodeChunkCache(epKey, pid);
+        await clearEpisodeChunkCache(epKey, pid, trackKey);
       }
       return this._sendToActiveTab({ type: 'DLP_CLEAR_EPISODE_CHUNK_CACHE' });
     };
@@ -1150,7 +1156,7 @@ class SidePanelController {
           type: 'LP_CHUNK_DB_MERGE',
           chunkMap,
         });
-        return resp && resp.ok ? resp : { episodesMerged: 0, cuesMerged: 0 };
+        return resp && resp.ok ? resp : { addedEpisodes: 0, mergedEpisodes: 0 };
       },
     });
     if (!res.ok) return res;
@@ -1481,6 +1487,35 @@ class SidePanelController {
     const prevCount = this._starredKeys.size;
     if (!episodeKey || prevCount === 0) return;
     const pid = this.activePlatform?.id || '';
+
+    const primaryCues = this.adapterState?.primary?.cues;
+    if (
+      this.activePlatform?.capabilities?.supportsSentenceReflow &&
+      Array.isArray(primaryCues) &&
+      primaryCues.length > 0
+    ) {
+      const visibleKeys = new Set(primaryCues.map((c) => cueBookmarkKey(c)).filter(Boolean));
+      const nextKeys = new Set();
+      for (const key of this._starredKeys) {
+        if (!visibleKeys.has(key)) nextKeys.add(key);
+      }
+      const removedCount = this._starredKeys.size - nextKeys.size;
+      if (removedCount === 0) return;
+
+      this._starredEpisodeKey = episodeKey;
+      this._starredKeys = nextKeys;
+      this._renderAll();
+      await saveEpisodeBookmarks(episodeKey, nextKeys, pid);
+      this._sendToActiveTab({
+        type: 'DLP_SHOW_TOAST',
+        message: t(
+          'toastBookmarksClearedAll',
+          [String(removedCount)],
+          `Cleared all ${removedCount} bookmarks`
+        ),
+      });
+      return;
+    }
 
     this._starredEpisodeKey = episodeKey;
     this._starredKeys = new Set();

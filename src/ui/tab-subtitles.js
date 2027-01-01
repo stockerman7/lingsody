@@ -436,6 +436,7 @@ export class SubtitlesTab {
 
     // Star bookmarking & filter state
     this._starredKeys = new Set();
+    this._starredVisibleCount = 0;
     this._filterStarredOnly = false;
     this._emptyFilterEl = null;
 
@@ -606,7 +607,7 @@ export class SubtitlesTab {
     this._starFilterBtn.addEventListener('click', (e) => {
       if (e.altKey) {
         e.preventDefault();
-        if (this._starredKeys.size > 0) {
+        if (this._starredVisibleCount > 0) {
           const wasFiltered = this._filterStarredOnly;
           this._filterStarredOnly = false;
           if (this._onToggleBookmarkFilter) this._onToggleBookmarkFilter(false);
@@ -1091,6 +1092,7 @@ export class SubtitlesTab {
       row.classList.toggle('is-starred', starred);
       row.classList.toggle('is-filtered-out', this._filterStarredOnly && !starred);
     }
+    this._starredVisibleCount = starredVisibleCount;
 
     // Update top-right filter toggle button
     this._starFilterBtn.classList.toggle('is-active', this._filterStarredOnly);

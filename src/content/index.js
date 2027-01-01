@@ -532,6 +532,12 @@ class LingsodyApp {
       if (typeof this.adapter.setSentenceReflow === 'function') {
         this.adapter.setSentenceReflow(nextSentenceReflow);
       }
+      if (this._bookmarkFilterActive) {
+        const nextPrimaryCues = this.adapter.getState().primary?.cues || [];
+        if (buildBookmarkClips(nextPrimaryCues, this._starredKeys).length === 0) {
+          this._bookmarkFilterActive = false;
+        }
+      }
       this._clearSeekAnchor();
       this._cancelBookmarkClipPlayback();
       this._rhythmRepeatCue = null;
@@ -1113,7 +1119,11 @@ class LingsodyApp {
             this._dismissHover({ resume: false });
             this._hoverPausedByChunk = false;
             this._abortChunkPipeline();
-            await clearEpisodeChunkCache(this._currentEpisodeKey(), this.platform.id);
+            await clearEpisodeChunkCache(
+              this._currentEpisodeKey(),
+              this.platform.id,
+              this._getCurrentTrackKey()
+            );
             this._chunkCache.clear();
             this._chunkRevision += 1;
             this._lastPushedChunkCueSig = '';
@@ -1175,7 +1185,11 @@ class LingsodyApp {
             this._dismissHover({ resume: false });
             this._hoverPausedByChunk = false;
             this._abortChunkPipeline();
-            await clearEpisodeChunkCache(this._currentEpisodeKey(), this.platform.id);
+            await clearEpisodeChunkCache(
+              this._currentEpisodeKey(),
+              this.platform.id,
+              this._getCurrentTrackKey()
+            );
             this._chunkCache.clear();
             this._chunkRevision += 1;
             this._lastPushedChunkCueSig = '';
@@ -2853,7 +2867,11 @@ class LingsodyApp {
     if (choice.action === 'reanalyze') {
       this._chunkReadOnlyKeys.delete(hydrateKey);
       this._chunkContinueKeys.add(hydrateKey);
-      await clearEpisodeChunkCache(this._currentEpisodeKey(), this.platform.id);
+      await clearEpisodeChunkCache(
+        this._currentEpisodeKey(),
+        this.platform.id,
+        this._getCurrentTrackKey()
+      );
       this._chunkCache.clear();
       this._chunkHydratedCount = 0;
       this._chunkRevision += 1;
