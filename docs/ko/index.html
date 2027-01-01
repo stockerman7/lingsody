@@ -206,7 +206,7 @@
             <li><span class="badge-num">1</span><div><strong>하단 컨트롤 바 3버튼 통합</strong> — Disney+·Netflix의 우상단 플로팅 대신, YouTube 영상 하단 컨트롤 바에 <code>설정</code> · <code>AI 청크</code> · <code>문장 정리</code> 3개 버튼이 기본 버튼과 동일한 모양·호버 효과로 자연스럽게 통합됩니다.</div></li>
             <li><span class="badge-num">2</span><div><strong>영상 화면 내부 고정 &amp; 균형 2줄 문장 정리</strong> — 자막과 안내 문구가 항상 영상 화면 안쪽에만 고정(아래 설명 영역 침범 없음)되며, 자동 생성(<code>[Auto]</code>) 자막의 긴 문장은 쉼표·접속사 기준으로 자연스럽게 2줄 이내로 정리됩니다.</div></li>
             <li><span class="badge-num">3</span><div><strong>새 탭 · 새 영상마다 AI 싱크 · 청크 · 문장 정리 기본 OFF</strong> — 새 탭 열기, 다른 영상 클릭, 재생목록 자동 전환, 홈 이탈 시 항상 <code>OFF</code>로 초기화되어 과도한 API 호출을 막으며, 이미 학습 중인 다른 YouTube 탭의 <code>ON</code> 상태는 유지됩니다.</div></li>
-            <li><span class="badge-num">4</span><div><strong><code>en-asr-sent</code> AI 청크 일원화 &amp; <code>문장 정리</code> 토글</strong> — <code>스타일 &gt; 주 자막</code> 헤더(<code>자막 가리기</code> 옆), 컨트롤 바 아이콘, 단축키 <kbd>S</kbd>로 전환하며, 자동 자막에서 AI 청크를 켜면 별도 팝업 없이 <code>문장 정리</code>가 자동으로 함께 켜집니다(문장 정리를 끄면 청크도 함께 OFF).</div></li>
+            <li><span class="badge-num">4</span><div><strong>자동 자막 AI 청크 일원화 &amp; <code>문장 정리</code> 토글</strong> — <code>스타일 &gt; 주 자막</code> 헤더(<code>자막 가리기</code> 옆), 컨트롤 바 아이콘, 단축키 <kbd>S</kbd>로 전환하며, 자동 자막에서 AI 청크를 켜면 별도 팝업 없이 <code>문장 정리</code>가 자동으로 함께 켜집니다(문장 정리를 끄면 청크도 함께 OFF).</div></li>
             <li><span class="badge-num">5</span><div><strong>YouTube 독립 스타일 · 독립 단축키 &amp; <code>Shift</code> 복구</strong> — 자막 크기·색상·위치·<code>Aa</code> 크기와 16개 단축키가 Disney+·Netflix와 분리 저장되며, YouTube <code>Shift</code> 조합(<code>Shift+,/.</code>, <code>Shift+/</code>, <code>Shift+N</code>)도 그대로 동작합니다.</div></li>
           </ol>
         </div>
@@ -255,7 +255,7 @@
             <tr>
               <td>자동 자막 문장 정리</td>
               <td>공식 정식 자막만 제공 (별도 문장 정리 불필요)</td>
-              <td><span class="cmp-tag is-yt">YouTube 전용</span>자동 생성 자막(<code>[Auto]</code>) 전용 <code>문장 정리</code> (컨트롤 바 · <code>주 자막</code> 헤더 · <kbd>S</kbd>), 긴 문장 자동 분할; AI 청크는 <code>문장 정리</code>(<code>en-asr-sent</code>) 단일 모드로 일원화</td>
+              <td><span class="cmp-tag is-yt">YouTube 전용</span>자동 생성 자막(<code>[Auto]</code>) 전용 <code>문장 정리</code> (컨트롤 바 · <code>주 자막</code> 헤더 · <kbd>S</kbd>), 긴 문장 자동 분할; AI 청크는 <code>문장 정리</code>와 함께 동작하도록 일원화</td>
             </tr>
             <tr>
               <td>AI 싱크 · 청크 · 문장 정리 기본 상태</td>
@@ -305,7 +305,7 @@
         </div>
         <div class="tip-card">
           <h3>💾 안전한 JSON 백업 &amp; YouTube 문장 정리</h3>
-          <p><code>API &gt; 백업</code>에서 API 키를 제외한 모든 학습 데이터를 JSON으로 백업·비파괴 복원할 수 있으며, <code>전체 캐시 초기화</code>에는 실수 방지 확인창이 적용되어 있습니다. YouTube 자동 자막 시청 시 AI 청크를 켜면 <code>문장 정리</code>(<code>en-asr-sent</code>)가 자동으로 함께 켜져 캐시가 깔끔하게 일원화됩니다.</p>
+          <p><code>API &gt; 백업</code>에서 API 키를 제외한 모든 학습 데이터를 JSON으로 백업·비파괴 복원할 수 있으며, <code>전체 캐시 초기화</code>에는 실수 방지 확인창이 적용되어 있습니다. YouTube 자동 자막 시청 시 AI 청크를 켜면 <code>문장 정리</code>가 자동으로 함께 켜져 문장 단위로 깔끔하게 분석·저장됩니다.</p>
         </div>
         <div class="tip-card">
           <h3>⌨️ 여백 클릭 없는 즉시 단축키 조작</h3>

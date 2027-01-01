@@ -206,7 +206,7 @@
             <li><span class="badge-num">1</span><div><strong>3 Native Bottom Control Bar Buttons</strong> — Instead of top-right floating icons, <code>Settings</code>, <code>AI Chunk</code>, and <code>Sentence Reflow</code> sit right inside YouTube's bottom player control bar with matching hover effects and alignment.</div></li>
             <li><span class="badge-num">2</span><div><strong>Frame-Pinned Balanced 2-Line Reflow</strong> — Subtitles and notices stay strictly inside the video frame across Default, Theater, Fullscreen, and scroll; long auto-generated (<code>[Auto]</code>) sentences split naturally at commas and conjunctions into crisp 1–2 line captions.</div></li>
             <li><span class="badge-num">3</span><div><strong>Per-Video &amp; Per-Tab AI OFF Safeguard</strong> — Every new YouTube tab, clicked video, playlist advance, or non-playback return resets <code>AI Sync</code>, <code>AI Chunk</code>, and <code>Sentence Reflow</code> to OFF to prevent accidental API usage—without turning off any already-active YouTube study tab.</div></li>
-            <li><span class="badge-num">4</span><div><strong>Unified <code>en-asr-sent</code> AI Chunking &amp; Reflow Toggle</strong> — Toggle <code>Reflow</code> right beside <code>Hide subtitles</code>, via the control bar icon, or shortcut <kbd>S</kbd>. Turning AI Chunk ON for an <code>[Auto]</code> video automatically enables Sentence Reflow (and turning Reflow OFF turns AI Chunk OFF), keeping auto-caption caches unified with zero extra prompt modal.</div></li>
+            <li><span class="badge-num">4</span><div><strong>Unified Auto-Caption AI Chunking &amp; Reflow Toggle</strong> — Toggle <code>Reflow</code> right beside <code>Hide subtitles</code>, via the control bar icon, or shortcut <kbd>S</kbd>. Turning AI Chunk ON for an <code>[Auto]</code> video automatically enables Sentence Reflow (and turning Reflow OFF turns AI Chunk OFF), keeping auto-caption caches unified with zero extra prompt modal.</div></li>
             <li><span class="badge-num">5</span><div><strong>YouTube-Isolated Styles &amp; Hotkeys</strong> — Subtitle styling, <code>Aa</code> list size, and all 16 customizable hotkeys save independently from Disney+/Netflix, while native <code>Shift</code> shortcuts (<code>Shift+,/.</code>, <code>Shift+/</code>, <code>Shift+N</code>) pass through cleanly.</div></li>
           </ol>
         </div>
@@ -255,7 +255,7 @@
             <tr>
               <td>Auto-Caption Reflow</td>
               <td>Official curated subtitle tracks only (no reflow needed)</td>
-              <td><span class="cmp-tag is-yt">YouTube Only</span><code>Sentence Reflow</code> for <code>[Auto]</code> captions (control bar · <code>Primary</code> header · <kbd>S</kbd>), balanced long-sentence splitting; AI Chunking runs exclusively in Sentence Reflow mode (<code>en-asr-sent</code>)</td>
+              <td><span class="cmp-tag is-yt">YouTube Only</span><code>Sentence Reflow</code> for <code>[Auto]</code> captions (control bar · <code>Primary</code> header · <kbd>S</kbd>), balanced long-sentence splitting; AI Chunking runs exclusively with Sentence Reflow enabled</td>
             </tr>
             <tr>
               <td>AI Sync, Chunk &amp; Reflow Defaults</td>
@@ -305,7 +305,7 @@
         </div>
         <div class="tip-card">
           <h3>💾 Safe JSON Backup &amp; Auto-Caption Sentence Reflow</h3>
-          <p>Export or non-destructively merge your study history anytime in <code>API &gt; Backup</code> (API keys are strictly excluded). On YouTube auto-generated captions, turning on AI Chunk automatically enables <code>Sentence Reflow (Auto)</code> so caches stay clean and unified (<code>en-asr-sent</code>), and <code>Reset All Cache</code> includes an inline confirmation guard.</p>
+          <p>Export or non-destructively merge your study history anytime in <code>API &gt; Backup</code> (API keys are strictly excluded). On YouTube auto-generated captions, turning on AI Chunk automatically enables <code>Sentence Reflow (Auto)</code> so auto-captions are always analyzed and cached in clean sentence units, and <code>Reset All Cache</code> includes an inline confirmation guard.</p>
         </div>
         <div class="tip-card">
           <h3>⌨️ Zero-Friction Keyboard Controls</h3>
