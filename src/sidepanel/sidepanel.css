@@ -1216,7 +1216,7 @@ html, body {
 
 /* ============ [Style] & [Hotkeys] Cards ============ */
 .dlp-style-subtabs {
-  padding: 7px 12px 0;
+  padding: 12px 12px 0;
   flex-shrink: 0;
 }
 
