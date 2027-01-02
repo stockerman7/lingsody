@@ -16,11 +16,6 @@
 **Detailed Description (English — `en` Locale)** [REQUIRED]
 Turn Disney+, Netflix, and YouTube (opt-in) into a language-learning and shadowing player with dual subtitles, English AI Chunk hover lookup, spoken rhythm visualization, a synced Side Panel transcript, bookmarks, unlimited local IndexedDB chunk storage, JSON backup/restore, and optional AI auto-sync.
 
-What's New:
-- v1.6.2: Polished Side Panel Style and API sub-tab spacing to match card margins consistently across all platforms, and updated bilingual guide visuals.
-- v1.6.1: Linked YouTube auto-caption AI Chunking directly with Sentence Reflow (auto-enabling Reflow with Chunk and removing the extra prompt), reset AI Chunk & Sentence Reflow to OFF on every new YouTube video/tab, isolated YouTube's 16 hotkeys from Disney+/Netflix, preserved native `Shift` shortcuts (`Shift+,/.`, `Shift+/`, `Shift+N`), added an inline confirmation guard to `Reset All Cache`, and cleaned up obsolete v1.6.0 auto-caption caches automatically.
-- v1.6.0: Added opt-in YouTube support (standard & live videos, Shorts excluded) with native player controls, auto-caption Sentence Reflow (`S`), YouTube-isolated styles, and per-tab AI OFF defaults; expanded chunk cache to unlimited local IndexedDB storage with safe JSON Backup & Restore (`API > Backup`, API keys excluded); enabled subtitle hover auto-pause even with AI Chunk OFF.
-
 Key Features:
 - Dual Subtitles (Disney+, Netflix & Opt-In YouTube): Combine any two subtitle languages with customizable size, color, weight, shadow, background, balanced multi-line wrapping, and drag-to-position. Per-platform ON/OFF and learning settings stay isolated across tabs, and YouTube keeps its own subtitle styles and `Aa` transcript size separate from Disney+/Netflix.
 - YouTube Auto-Caption Sentence Reflow (`S`, Default OFF): Optional word-timestamp sentence regrouping for YouTube `[Auto]` captions (handling abbreviations, `>>` speaker changes, and silence pauses) with instant zero-network toggling. AI Chunking on `[Auto]` captions runs exclusively with Sentence Reflow enabled: turning AI Chunk ON automatically enables Sentence Reflow, turning Sentence Reflow OFF turns AI Chunk OFF, and both reset to OFF on every new video or tab.
@@ -43,11 +38,6 @@ Guide & Privacy:
 
 **상세 설명 (한국어 — `ko` 로캘)**
 Disney+ · Netflix · YouTube(선택 활성화)를 이중 자막, AI 영어 청크 호버 사전, 영어 리듬 시각화, 실시간 사이드 패널 대본, 북마크 쉐도잉, 무제한 로컬 IndexedDB 캐시, JSON 백업·복원, 선택형 AI 자동 싱크를 갖춘 언어 학습 플레이어로 바꿔 주는 확장 프로그램입니다.
-
-최근 업데이트:
-- v1.6.2: 사이드 패널 [스타일]·[API] 하위 탭 상단 여백을 전체 카드 간격과 일관되게 다듬고, 한/영 사용 가이드 이미지를 최신 UI 기준으로 업데이트했습니다.
-- v1.6.1: YouTube 자동 자막 AI 청크가 `문장 정리`와 함께 동작하도록 정리(청크 ON 시 문장 정리 자동 연동, 별도 확인 팝업 제거), YouTube 새 탭·다음 영상·재생목록 이동마다 청크·문장 정리 기본 OFF 리셋, YouTube 단축키 16개 별도 저장 및 `Shift` 조합 단축키(`Shift+,/.`, `Shift+/`, `Shift+N`) 지원, `전체 캐시 초기화` 확인창 추가 및 구 `v1.6.0` 자동 자막 캐시 1회성 자동 정리.
-- v1.6.0: YouTube 선택형 지원 추가(일반·라이브 영상, Shorts 제외) — 플레이어 하단 컨트롤 바 통합, 자동 자막 `문장 정리`(단축키 `S`), YouTube 독립 스타일 및 새 탭 AI 기본 OFF 지원; 청크 캐시 무제한 로컬 저장(IndexedDB) 확장 및 안전한 JSON 백업·복원(`API > 백업`, API 키 제외) 추가; AI 청크 OFF에서도 자막 호버 일시정지 지원.
 
 주요 기능:
 - Disney+ · Netflix · YouTube(선택 활성) 통합 이중 자막: 원하는 두 언어 자막을 동시 표시하고 스타일·균형 줄바꿈·위치를 자유롭게 조절합니다. 플랫폼별 ON/OFF와 학습 설정이 독립 유지되며, YouTube는 자막 스타일과 `Aa` 대본 크기도 별도 저장됩니다.
